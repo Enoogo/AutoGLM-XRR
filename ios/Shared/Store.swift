@@ -1,0 +1,158 @@
+import Foundation
+import Security
+
+struct Settings: Codable {
+    var baseURL = "https://api.openai.com/v1"
+    var model = "gpt-4o-mini"
+    var prompt = "请用用户所用的语言回答。先给结论，再解释要点。"
+    var mode = "card"
+    var demo = true
+    var saveHistory = true
+    var shareEnabled = true
+    var font = 22
+    var showPreview = false
+
+    var fields: [String: Any] {
+        ["url": baseURL, "model": model, "prompt": prompt, "mode": mode,
+         "demo": demo, "history": saveHistory, "share": shareEnabled,
+         "font": font, "preview": showPreview, "hasKey": !Vault.key.isEmpty]
+    }
+
+    init() {}
+    init(_ data: [String: Any]) throws {
+        let raw = (data["url"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let u = URL(string: raw), u.scheme?.lowercased() == "https", u.host != nil,
+              u.user == nil, u.password == nil, u.query == nil, u.fragment == nil
+        else { throw Problem("请填写 HTTPS API 地址，不含账号、参数或密钥。") }
+        baseURL = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        model = (data["model"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty else { throw Problem("请填写模型名称。") }
+        prompt = data["prompt"] as? String ?? ""
+        mode = data["mode"] as? String ?? "card"
+        demo = data["demo"] as? Bool ?? true
+        saveHistory = data["history"] as? Bool ?? true
+        shareEnabled = data["share"] as? Bool ?? true
+        font = min(30, max(16, data["font"] as? Int ?? 22))
+        showPreview = data["preview"] as? Bool ?? false
+    }
+}
+
+struct Problem: LocalizedError {
+    let message: String
+    init(_ value: String) { message = value }
+    var errorDescription: String? { message }
+}
+
+struct Exchange: Codable, Identifiable {
+    var id = UUID().uuidString
+    var question: String
+    var answer = ""
+    var timestamp = Int(Date().timeIntervalSince1970 * 1000)
+    var image = false
+    var status = "streaming"
+    var error = ""
+    var fields: [String: Any] {
+        ["id": id, "question": question, "answer": answer, "time": timestamp,
+         "image": image, "status": status, "error": error]
+    }
+}
+
+enum Vault {
+    static let group = "group.com.enoogo.xrr"
+    static let sharedURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+    static var defaults: UserDefaults {
+        if sharedURL != nil, let suite = UserDefaults(suiteName: group) { return suite }
+        return .standard
+    }
+    static var settings: Settings {
+        get {
+            guard let data = defaults.data(forKey: "settings"),
+                  let value = try? JSONDecoder().decode(Settings.self, from: data) else { return Settings() }
+            return value
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "settings") }
+    }
+
+    private static var query: [String: Any] {
+        var value: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.enoogo.xrr.api",
+            kSecAttrAccount as String: "model"
+        ]
+        if sharedURL != nil { value[kSecAttrAccessGroup as String] = group }
+        return value
+    }
+    static var key: String {
+        var q = query
+        q[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+    static func setKey(_ value: String) throws {
+        if value.isEmpty {
+            let status = SecItemDelete(query as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw Problem("无法移除钥匙串中的密钥。") }
+            return
+        }
+        let fields: [String: Any] = [
+            kSecValueData as String: Data(value.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
+        if status == errSecItemNotFound {
+            let item = query.merging(fields) { _, new in new }
+            if SecItemAdd(item as CFDictionary, nil) == errSecSuccess { return }
+        } else if status == errSecSuccess { return }
+        throw Problem("无法写入钥匙串，请检查签名或解锁设备。")
+    }
+
+    static func save(_ fields: [String: Any]) throws {
+        let selected = try Settings(fields)
+        let input = (fields["key"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let changed = selected.baseURL != settings.baseURL
+        let clear = fields["clearKey"] as? Bool == true
+        if !input.isEmpty { try setKey(input) }
+        else if changed || clear { try setKey("") }
+        settings = selected
+        if !selected.saveHistory { clearHistory() }
+    }
+
+    // Each entry is its own atomic write. The share extension and host never replace
+    // each other's entire conversation list.
+    private static let root: URL = {
+        let base = sharedURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var folder = base.appendingPathComponent("Turns", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try? folder.setResourceValues(flags)
+        return folder
+    }()
+    private static func files() -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+    static func history() -> [Exchange] {
+        files().prefix(40).compactMap { url in
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(Exchange.self, from: data)
+        }
+    }
+    static func keep(_ exchange: Exchange) {
+        guard settings.saveHistory, !exchange.answer.isEmpty, let data = try? JSONEncoder().encode(exchange) else { return }
+        let url = root.appendingPathComponent("\(exchange.timestamp)-\(exchange.id).json")
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        for old in files().dropFirst(40) { try? FileManager.default.removeItem(at: old) }
+    }
+    static func clearHistory() {
+        for file in files() { try? FileManager.default.removeItem(at: file) }
+    }
+
+    static var owner: String {
+        get { defaults.string(forKey: "runningID") ?? "" }
+        set { defaults.set(newValue, forKey: "runningID") }
+    }
+}
+

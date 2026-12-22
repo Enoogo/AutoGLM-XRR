@@ -1,0 +1,84 @@
+name: Build XRR
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep Xcode
+          latest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v beta | sort -V | tail -1 || true)
+          if [[ -n "$latest" ]]; then sudo xcode-select --switch "$latest/Contents/Developer"; fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          plutil -lint ios/Runner.xcodeproj/project.pbxproj
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Build unsigned device app
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign --no-pub 2>&1 | tee /tmp/build.log
+      - name: Assemble and verify IPA
+        run: |
+          mkdir -p Payload
+          ditto build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry --symlinks AutoGLM-XRR-0.1.0-unsigned.ipa Payload
+          python3 tool/check_ipa.py AutoGLM-XRR-0.1.0-unsigned.ipa
+          shasum -a 256 *.ipa > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XRR-iOS
+          path: |
+            *.ipa
+            SHA256SUMS
+          if-no-files-found: error
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  release:
+    needs: [ios, checks]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: XRR-iOS
+      - name: Publish verified unsigned IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" *.ipa SHA256SUMS --verify-tag --title "AutoGLM XRR $GITHUB_REF_NAME · 未签名 IPA" --notes-file RELEASE.md
