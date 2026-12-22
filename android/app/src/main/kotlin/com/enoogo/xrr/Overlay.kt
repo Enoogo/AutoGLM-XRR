@@ -120,7 +120,10 @@ class Overlay : Service() {
         stop.isEnabled=Assistant.busy
         pause.alpha=if(pause.isEnabled)1f else .45f
         stop.alpha=if(stop.isEnabled)1f else .45f
-        if(!Assistant.paused)scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        // fullScroll moves focus out of EditText while a reply streams.
+        if(!Assistant.paused)scroll.post {
+            scroll.scrollTo(0, maxOf(0, text.bottom - scroll.height))
+        }
     }
     private fun bound(){
         val metrics=resources.displayMetrics

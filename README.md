@@ -13,7 +13,7 @@
 | :---: | :---: | :---: |
 | <a href="Pictures/home.png"><img src="Pictures/home.png" width="250" alt="尚未联网的离线演示首页"></a> | <a href="Pictures/modes.png"><img src="Pictures/modes.png" width="250" alt="设置里的 iOS 交互模式选择器"></a> | <a href="Pictures/answer.png"><img src="Pictures/answer.png" width="250" alt="问答页展示流式回答和停止按钮"></a> |
 
-手册中的截图由项目的 [Flutter 界面测试](tool/manual_capture_test.dart) 使用本地样例数据渲染，保存在 [Pictures](Pictures)。点图可以放大。系统画中画、分享面板和灵动岛需要在签名后的设备上验证。截图只展示应用内界面。
+除标明为 Android 模拟器的图片外，截图由项目的 [Flutter 界面测试](tool/manual_capture_test.dart) 使用本地样例数据渲染，保存在 [Pictures](Pictures)。点图可以放大。系统画中画、分享面板和灵动岛需要在签名后的设备上验证。
 
 ## 按使用场景选择
 
@@ -130,13 +130,21 @@ Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.0-unsigned.ipa
 
 ### Android 悬浮窗
 
-<a href="Pictures/android.png"><img src="Pictures/android.png" width="245" alt="Android 首页悬浮窗开启入口"></a>
+| **点开启** | **允许显示在上层** | **在小窗打字** |
+| :---: | :---: | :---: |
+| <a href="Pictures/android.png"><img src="Pictures/android.png" width="250" alt="Android 首页悬浮窗入口"></a> | <a href="Pictures/android-allowed.png"><img src="Pictures/android-allowed.png" width="250" alt="系统设置中已允许 XRR 在其他应用上层显示"></a> | <a href="Pictures/android-type.png"><img src="Pictures/android-type.png" width="250" alt="键盘弹出后在桌面悬浮窗输入问题"></a> |
 
 Android 8.0 及以上可选「悬浮窗」或「应用内对话」。在首页点「开启」，按系统引导给 AutoGLM XRR 授予「显示在其他应用上层」权限。返回应用后再点一次「开启」。
 
 - 拖动标题栏移动窗口，点 **−** 收起为加号，再点 **＋** 展开。
 - 在底部输入框直接提问，使用「暂停阅读」「停止生成」「新对话」切换操作。
 - 点 **×** 或通知中的「关闭悬浮窗」结束显示。先点「停止生成」可一并取消请求。无需 Shizuku，也无需安装辅助输入法。
+
+| **暂停阅读** | **恢复后看完整回答** | **收起为加号** |
+| :---: | :---: | :---: |
+| <a href="Pictures/android-frozen.png"><img src="Pictures/android-frozen.png" width="250" alt="问题回答显示一部分时暂停"></a> | <a href="Pictures/android-finished.png"><img src="Pictures/android-finished.png" width="250" alt="离线演示显示完整回答和三项控制"></a> | <a href="Pictures/android-ball.png"><img src="Pictures/android-ball.png" width="250" alt="桌面只保留可拖动的加号"></a> |
+
+上面两组图中的系统设置、软键盘和桌面窗口均来自 Android 15 模拟器，使用离线演示。Android 的输入框和悬浮球只适用于 Android。iPhone 上请用分享面板输入，或通过快捷指令向已开启的阅读窗口发送问题。
 
 ## 历史记录
 
