@@ -14,6 +14,10 @@ with zipfile.ZipFile(ipa) as archive:
     assert not any(n.endswith((".mobileprovision", ".p12", ".jks", ".keystore", ".env")) for n in names)
     assert root + "Frameworks/App.framework/App" in names
     assert root + "Frameworks/Flutter.framework/Flutter" in names
+    metadata = archive.read(root + "Metadata.appintents/extract.actionsdata")
+    for action in (b"AskXRR",b"InterruptIntent",b"ReadingIntent",b"AnswerCard",b"ChangePage"):
+        assert action in metadata, action
+    assert archive.getinfo(root + "Runner").external_attr >> 16 & 0o111
     for ext in ["", "AskShare", "StatusWidget"]:
         base = root + ("PlugIns/" + ext + ".appex/" if ext else "")
         data = plistlib.loads(archive.read(base + "Info.plist"))
@@ -21,6 +25,7 @@ with zipfile.ZipFile(ipa) as archive:
         assert data["CFBundleShortVersionString"] == "0.1.0" and data["CFBundleVersion"] == "1"
         binary = archive.read(base + data["CFBundleExecutable"])
         assert binary[:4] == b"\xcf\xfa\xed\xfe" and binary[4:8] == b"\x0c\x00\x00\x01", "Expected arm64"
+        assert data["XRRAppGroup"] == "group.com.enoogo.xrr"
         assert data["MinimumOSVersion"].startswith("26.")
         if not ext:
             assert data["NSSupportsLiveActivities"] and "audio" in data["UIBackgroundModes"]

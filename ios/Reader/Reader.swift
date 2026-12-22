@@ -1,4 +1,5 @@
 import UIKit
+import os
 import AVKit
 import CoreMedia
 import CoreVideo
@@ -16,6 +17,7 @@ final class Reader: NSObject, AVPictureInPictureControllerDelegate, AVPictureInP
     private var last = ""
     private var lastFrame = Date.distantPast
     private var audioEnabled = false
+    private nonisolated let playbackPaused = OSAllocatedUnfairLock(initialState: false)
     var active: Bool { controller?.isPictureInPictureActive == true }
 
     func open(completion: @escaping (String?) -> Void) {
@@ -81,6 +83,8 @@ final class Reader: NSObject, AVPictureInPictureControllerDelegate, AVPictureInP
         else { clear(nil) }
     }
     func refresh() {
+        let paused = Conversation.main.frozen != nil
+        playbackPaused.withLock { $0 = paused }
         controller?.invalidatePlaybackState()
         drawFrame(force: true)
     }
@@ -104,6 +108,13 @@ final class Reader: NSObject, AVPictureInPictureControllerDelegate, AVPictureInP
     private func drawFrame(force: Bool = false) {
         guard controller != nil else { return }
         let chat = Conversation.main
+        let paused = chat.frozen != nil
+        let changed = playbackPaused.withLock { wasPaused in
+            let changed = wasPaused != paused
+            wasPaused = paused
+            return changed
+        }
+        if changed { controller?.invalidatePlaybackState() }
         let turn = chat.turn
         let title = chat.frozen != nil ? "阅读暂停" : chat.busy ? "生成中" :
             ["done":"已完成","stopped":"已停止","failed":"请求失败"][turn?.status ?? ""] ?? "等你提问"
@@ -157,26 +168,52 @@ final class Reader: NSObject, AVPictureInPictureControllerDelegate, AVPictureInP
         if video.sampleBufferRenderer.isReadyForMoreMediaData { video.sampleBufferRenderer.enqueue(sample) }
     }
 
-    func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
-        // Keep the layer attached at its original position for AVKit restoration.
-        preview?.isUserInteractionEnabled = false
-        preview?.alpha = 0
-        let callback = pending
-        pending = nil
-        callback?(nil)
-        Conversation.main.changed?()
+    // Delegate queries can arrive off the main actor. Keep synchronous queries
+    // lock-protected, and route all UIKit and conversation changes to the main actor.
+    nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
+        Task { @MainActor in
+            guard self.controller === pip else { return }
+            self.preview?.isUserInteractionEnabled = false
+            self.preview?.alpha = 0
+            let callback = self.pending
+            self.pending = nil
+            callback?(nil)
+            Conversation.main.changed?()
+        }
     }
-    func pictureInPictureController(_ pip: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
-        clear("画中画未启动：" + error.localizedDescription)
+    nonisolated func pictureInPictureController(_ pip: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
+        let reason = error.localizedDescription
+        Task { @MainActor in
+            if self.controller === pip { self.clear("画中画未启动：" + reason) }
+        }
     }
-    func pictureInPictureControllerDidStopPictureInPicture(_ pip: AVPictureInPictureController) { clear(nil) }
-    func pictureInPictureController(_ pip: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool)->Void) { completion(true) }
-    func pictureInPictureController(_ pip: AVPictureInPictureController, setPlaying playing: Bool) {
-        Conversation.main.pause(!playing)
-        refresh()
+    nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ pip: AVPictureInPictureController) {
+        Task { @MainActor in
+            if self.controller === pip { self.clear(nil) }
+        }
     }
-    func pictureInPictureControllerIsPlaybackPaused(_ pip: AVPictureInPictureController) -> Bool { Conversation.main.frozen != nil }
-    func pictureInPictureControllerTimeRangeForPlayback(_ pip: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .zero, duration: .positiveInfinity) }
-    func pictureInPictureController(_ pip: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions) { drawFrame(force: true) }
-    func pictureInPictureController(_ pip: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void) { completion() }
+    nonisolated func pictureInPictureController(_ pip: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool)->Void) {
+        Task { @MainActor in completion(true) }
+    }
+    nonisolated func pictureInPictureController(_ pip: AVPictureInPictureController, setPlaying playing: Bool) {
+        Task { @MainActor in
+            guard self.controller === pip else { return }
+            Conversation.main.pause(!playing)
+            self.refresh()
+        }
+    }
+    nonisolated func pictureInPictureControllerIsPlaybackPaused(_ pip: AVPictureInPictureController) -> Bool {
+        playbackPaused.withLock { $0 }
+    }
+    nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ pip: AVPictureInPictureController) -> CMTimeRange {
+        CMTimeRange(start: .zero, duration: .positiveInfinity)
+    }
+    nonisolated func pictureInPictureController(_ pip: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions) {
+        Task { @MainActor in
+            if self.controller === pip { self.drawFrame(force: true) }
+        }
+    }
+    nonisolated func pictureInPictureController(_ pip: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void) {
+        completion()
+    }
 }

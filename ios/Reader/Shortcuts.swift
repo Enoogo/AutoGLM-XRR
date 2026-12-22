@@ -76,7 +76,7 @@ struct AnswerCard: SnippetIntent {
         answerID = id
         content = text
     }
-    func perform() async throws -> some IntentResult & ShowsSnippetView {
+    @MainActor func perform() async throws -> some IntentResult & ShowsSnippetView {
         let pageSize = 120
         let pages = max(1,(content.count + pageSize - 1) / pageSize)
         let currentPage = Vault.defaults.string(forKey: "pageAnswer") == answerID

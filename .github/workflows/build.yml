@@ -2,6 +2,7 @@ name: Build XRR
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'Pictures/**']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -9,7 +10,7 @@ on:
         description: Apple toolchain
         type: choice
         options: [xcode-27, macos-26-intel]
-        default: xcode-27
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -20,8 +21,7 @@ concurrency:
 
 jobs:
   ios:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[android-only]')
-    runs-on: ${{ inputs.runner || (startsWith(github.ref, 'refs/tags/') && 'xcode-27' || 'macos-26-intel') }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +103,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
 
   release:
-    needs: [ios, checks]
+    needs: [ios, checks, android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

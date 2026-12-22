@@ -88,7 +88,7 @@ Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.0-unsigned.ipa
 
 **附带截图时**，新建另一条快捷指令，把系统「截屏」放在最前面，保留截图变量，再添加「请求输入」。给「询问 XRR」分别指定问题文本和截图变量。先在无敏感信息的页面测试。输入框出现前截屏，可以避免把键盘和提示框一起发送。只在确实需要图像时使用这条指令。
 
-每次通过「询问 XRR」提交的问题都单独开始。系统展示方式和是否需要确认由入口、设备锁定状态及系统策略决定。参考 [Apple 请求输入](https://support.apple.com/zh-cn/guide/shortcuts/apd68b5c9161/ios) 和 [轻点背面](https://support.apple.com/zh-cn/guide/iphone/iphaa57e7885/ios)。
+每次通过「询问 XRR」提交的问题都单独开始。0.1.0 发布包使用 Xcode 26.6 构建。只在使用新版 SDK 编译且系统支持时，源码才启用 iOS 27 的 LongRunningIntent。若耗时较长的快捷指令中断，请改用分享面板或主应用。系统展示方式和是否需要确认由入口、设备锁定状态及系统策略决定。参考 [Apple 请求输入](https://support.apple.com/zh-cn/guide/shortcuts/apd68b5c9161/ios) 和 [轻点背面](https://support.apple.com/zh-cn/guide/iphone/iphaa57e7885/ios)。
 
 ### 画中画阅读
 
