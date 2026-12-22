@@ -9,12 +9,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: ${{ startsWith(github.ref, 'refs/tags/') && 'macos-26' || 'macos-15' }}
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,8 @@ jobs:
         run: |
           ls /Applications | grep Xcode
           latest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v beta | sort -V | tail -1 || true)
-          if [[ -n "$latest" ]]; then sudo xcode-select --switch "$latest/Contents/Developer"; fi
+          if [[ -z "$latest" ]]; then latest=$(ls -d /Applications/Xcode_26*.app | grep -v beta | sort -V | tail -1); fi
+          sudo xcode-select --switch "$latest/Contents/Developer"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           plutil -lint ios/Runner.xcodeproj/project.pbxproj

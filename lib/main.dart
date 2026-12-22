@@ -1,16 +1,1075 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const MainApp());
+typedef Data = Map<String, dynamic>;
+Data fields(dynamic raw) => Map<String, dynamic>.from(raw ?? const {});
+
+const bridge = MethodChannel('com.enoogo.xrr/assistant');
+const teal = Color(0xff006c61);
+const ink = Color(0xff132e34);
+const muted = Color(0xff53686c);
+const soft = Color(0xffe6f5f1);
+const paper = Color(0xfff6f8f7);
+
+class PanelMode {
+  final String key, title, subtitle, guide;
+  final IconData icon;
+  const PanelMode(this.key, this.title, this.subtitle, this.guide, this.icon);
 }
 
-class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+const modes = [
+  PanelMode(
+    'card',
+    '快捷卡片',
+    '在当前页面提问，翻页看答案',
+    '打开系统「快捷指令」，新建一条指令。先加「请求输入」，类型选文本，再加「询问 XRR」，把上一步的内容填入问题。将这条指令绑定到操作按钮或「辅助功能 → 触控 → 轻点背面」。回答结束后可在系统卡片上翻页。',
+    Icons.bolt_rounded,
+  ),
+  PanelMode(
+    'reader',
+    '画中画阅读',
+    '跨应用看实时回答 · 实验功能',
+    '先在这里点「开启画中画」。切回原来的应用，再通过「询问 XRR」快捷指令发问。系统播放键可暂停和恢复阅读。小窗内不能输入或选中文字。点关闭只会收起小窗。后台刷新取决于系统的媒体会话。',
+    Icons.picture_in_picture_alt_rounded,
+  ),
+  PanelMode(
+    'share',
+    '分享问答',
+    '选择文字或图片，直接输入和追问',
+    '在其他应用里分享一段文字、链接或一张图片，点「询问 XRR」。第一次可从「更多」启用。确认要发送的材料后再点发送。可继续追问、暂停和停止。完成后返回原页面。需要共享 App Group 签名。',
+    Icons.ios_share_rounded,
+  ),
+  PanelMode(
+    'island',
+    '实时活动',
+    '查看字数并在灵动岛停止生成',
+    '从这里发问后切到其他应用。在支持的设备上长按灵动岛，或查看锁屏实时活动，可暂停阅读和停止当前请求。再次提问请用「询问 XRR」快捷指令。系统可能限制后台更新。',
+    Icons.graphic_eq_rounded,
+  ),
+  PanelMode(
+    'overlay',
+    '悬浮窗',
+    '直接在其他应用上方输入和追问',
+    '首次开启时，请允许「显示在其他应用上层」，返回后再点开启。拖动标题栏移动，减号收起为悬浮球。输入新问题直接发送即可打断当前回答。× 关闭悬浮窗。',
+    Icons.layers_outlined,
+  ),
+  PanelMode(
+    'app',
+    '应用内对话',
+    '留在应用中阅读和追问',
+    '直接输入问题。发送会沿用最近四轮已完成的上下文，点右上角「新对话」即可清空当前上下文。',
+    Icons.forum_outlined,
+  ),
+];
+List<PanelMode> available(bool ios) => modes
+    .where((m) => ios ? m.key != 'overlay' : ['app', 'overlay'].contains(m.key))
+    .toList();
+PanelMode selected(Data config, bool ios) =>
+    available(ios)
+        .firstWhere((m) => m.key == config['mode'], orElse: () => modes.last);
+bool validEndpoint(String input) {
+  final url = Uri.tryParse(input.trim());
+  return url != null &&
+      url.scheme == 'https' &&
+      url.host.isNotEmpty &&
+      url.userInfo.isEmpty &&
+      !url.hasQuery &&
+      !url.hasFragment;
+}
+
+String phase(Data turn) => turn['paused'] == true
+    ? '阅读暂停'
+    : const {
+            'streaming': '生成中',
+            'done': '已完成',
+            'stopped': '已停止',
+            'failed': '请求失败',
+          }[turn['status']] ??
+          '准备就绪';
+
+void main() => runApp(const XrrApp());
+
+class XrrApp extends StatelessWidget {
+  const XrrApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'AutoGLM XRR',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: teal)
+          .copyWith(primary: teal, onSurface: ink, surface: Colors.white),
+      scaffoldBackgroundColor: paper,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: paper,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xffdce5e2)),
+        ),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: soft,
+        height: 69,
+      ),
+    ),
+    home: const Workspace(),
+  );
+}
+
+class Workspace extends StatefulWidget {
+  const Workspace({super.key});
+  @override
+  State<Workspace> createState() => _WorkspaceState();
+}
+
+class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
+  final prompt = TextEditingController();
+  final feed = ScrollController();
+  bool initialized = false,
+      ios = true,
+      floating = false,
+      shared = true,
+      activities = true,
+      sending = false;
+  int page = 0;
+  String failure = '', notice = '';
+  Data config = {}, turn = {};
+  List<Data> records = [];
+  PanelMode get mode => selected(config, ios);
+  bool get busy => turn['status'] == 'streaming';
+  bool get paused => turn['paused'] == true;
+  bool get demo => config['demo'] != false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    bridge.setMethodCallHandler((call) async {
+      if (call.method == 'update' && mounted) {
+        update(fields(call.arguments));
+      }
+    });
+    refresh();
+  }
+
+  @override
+  void dispose() {
+    bridge.setMethodCallHandler(null);
+    WidgetsBinding.instance.removeObserver(this);
+    prompt.dispose();
+    feed.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      refresh();
+    }
+  }
+
+  void update(Data data) {
+    if (!mounted) return;
+    final next = fields(data['current']);
+    final shouldScroll =
+        !feed.hasClients ||
+        feed.position.extentAfter < 84 ||
+        turn['id'] != next['id'];
+    setState(() {
+      turn = next;
+      floating = data['floating'] == true;
+      notice = data['notice'] ?? '';
+      if (data.containsKey('config')) {
+        config = fields(data['config']);
+        ios = data['ios'] == true;
+        shared = data['shared'] == true;
+        activities = data['activities'] != false;
+        records = ((data['turns'] ?? []) as List).map(fields).toList();
+        initialized = true;
+        failure = '';
+      }
+    });
+    if (shouldScroll && !paused && page == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && feed.hasClients) {
+          feed.jumpTo(feed.position.maxScrollExtent);
+        }
+      });
+    }
+  }
+
+  Future<void> refresh() async {
+    try {
+      update(fields(await bridge.invokeMethod('snapshot')));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          failure = '无法连接本机服务，请重新加载。';
+        });
+      }
+    }
+  }
+
+  void toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<bool> action(String verb, [Data? args]) async {
+    try {
+      final out = await bridge.invokeMethod(verb, args);
+      if (out is Map) {
+        update(fields(out));
+      } else {
+        await refresh();
+      }
+      return true;
+    } on PlatformException catch (e) {
+      toast(e.message ?? '操作失败');
+    } catch (e) {
+      toast('操作暂时不可用。');
+    }
+    return false;
+  }
+
+  Future<void> send() async {
+    final text = prompt.text.trim();
+    if (text.isEmpty || sending) return;
+    if (text.length > 16000) {
+      toast('请将问题缩短到 16000 字以内。');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => sending = true);
+    if (await action('send', {'question': text, 'fresh': busy})) {
+      if (prompt.text.trim() == text) {
+        prompt.clear();
+      }
+    }
+    if (mounted) {
+      setState(() => sending = false);
+    }
+  }
+
+  Future<void> edit() async {
+    final changes = await Navigator.push<Data>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Preferences(
+          data: config,
+          ios: ios,
+          shared: shared,
+          activities: activities,
+        ),
+      ),
+    );
+    if (changes != null && mounted && await action('save', changes)) {
+      toast('设置已保存');
+    }
+  }
+
+  void pick(int index) {
+    if (index == 2) {
+      edit();
+      return;
+    }
+    setState(() => page = index);
+    refresh();
+  }
+
+  Future<void> clearAll() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清空本机记录？'),
+        content: const Text('当前生成会停止，已保存的问答也会删除。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await action('clear');
+    }
+  }
+
+  void help() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 36),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              mode.title,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+            Text(mode.guide, style: const TextStyle(height: 1.7)),
+            if (ios && ['island', 'reader'].contains(mode.key)) ...[
+              const SizedBox(height: 18),
+              Text(modes.first.guide, style: const TextStyle(height: 1.6)),
+            ],
+            const SizedBox(height: 16),
+            const Text(
+              '暂停阅读会冻结文字，模型还在回答。停止生成会取消本次请求，服务端可能继续计算。',
+              style: TextStyle(color: muted, height: 1.6),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                edit();
+              },
+              child: const Text('切换模式'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget panel() {
+    final floatingMode = ['reader', 'overlay'].contains(mode.key);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: ink,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Icon(mode.icon, color: const Color(0xff8aead3), size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: InkWell(
+              onTap: help,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    mode.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      fontSize: 15,
+                    ),
+                  ),
+                  Text(
+                    floating ? '已开启 · 点此看用法' : mode.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xffbed6d4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (floatingMode)
+            TextButton(
+              onPressed: () => action('floating'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xff9dfcdc),
+              ),
+              child: Text(floating ? '关闭' : '开启'),
+            )
+          else
+            IconButton(
+              onPressed: help,
+              tooltip: '使用方法',
+              icon: const Icon(Icons.info_outline, color: Colors.white70),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget empty() {
+    const examples = ['把一段复杂文字总结成三点', '帮我给今天的学习安排一个计划', '举个例子解释什么是边际成本'];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+      children: [
+        const Align(alignment: Alignment.centerLeft, child: Brand(size: 48)),
+        const SizedBox(height: 20),
+        const Text(
+          '想了解什么？',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          demo
+              ? '当前为离线演示。可先体验流式阅读，也可以到设置连接模型。'
+              : '当前使用 ${config["model"]}。仅发送你主动提交的内容。',
+          style: const TextStyle(color: muted, fontSize: 14, height: 1.55),
+        ),
+        const SizedBox(height: 22),
+        for (final example in examples)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(15),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(15),
+                onTap: () {
+                  prompt.text = example;
+                  prompt.selection = TextSelection.collapsed(
+                    offset: example.length,
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          example,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.north_west_rounded,
+                        size: 17,
+                        color: muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget answer() {
+    final response = turn['answer'] as String? ?? '';
+    return ListView(
+      controller: feed,
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 16),
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.79,
+            ),
+            decoration: BoxDecoration(
+              color: soft,
+              borderRadius: BorderRadius.circular(19),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: SelectableText(
+              turn['question'] ?? '',
+              style: const TextStyle(height: 1.5, fontSize: 16),
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            const Brand(size: 29),
+            const SizedBox(width: 9),
+            Text(
+              phase(turn),
+              style: const TextStyle(color: teal, fontWeight: FontWeight.w600),
+            ),
+            const Spacer(),
+            if (response.isNotEmpty)
+              IconButton(
+                tooltip: '复制回答',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: response));
+                  toast('已复制回答');
+                },
+                icon: const Icon(Icons.copy_rounded, size: 19),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (response.isNotEmpty)
+          SelectableText(
+            response,
+            style: const TextStyle(fontSize: 17, height: 1.7),
+          )
+        else if (busy)
+          const LinearProgressIndicator(),
+        if ((turn['error'] ?? '').isNotEmpty)
+          Text(turn['error'], style: const TextStyle(color: Colors.red)),
+        if (!busy)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () {
+                prompt.text = turn['question'] ?? '';
+              },
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: const Text('编辑后重问'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget compose() => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: const Color(0xffd5e1df)),
+    ),
+    padding: const EdgeInsets.fromLTRB(15, 6, 7, 6),
+    margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: prompt,
+            minLines: 1,
+            maxLines: 5,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            decoration:
+                InputDecoration.collapsed(
+                  hintText: busy ? '新问题会打断当前生成' : '输入问题或追问',
+                ).copyWith(
+                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                  filled: false,
+                ),
+          ),
+        ),
+        IconButton.filled(
+          onPressed: sending ? null : send,
+          tooltip: '发送',
+          icon: const Icon(Icons.arrow_upward_rounded),
+        ),
+      ],
+    ),
+  );
+  Widget history() {
+    if (records.isEmpty) {
+      return Center(
+        child: Text(
+          config['history'] == false ? '已关闭本机历史记录' : '还没有保存的回答',
+          style: const TextStyle(color: muted),
+        ),
+      );
+    }
+    return ListView.separated(
+      itemCount: records.length,
+      padding: const EdgeInsets.all(18),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final row = records[i];
+        return Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+            title: Text(
+              row['question'],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              '${DateTime.fromMillisecondsSinceEpoch(row["time"]).toString().substring(0, 16)}   ·   ${phase(row)}\n${row["answer"]}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (ctx) => Scaffold(
+                  appBar: AppBar(
+                    title: const Text('问答记录'),
+                    actions: [
+                      IconButton(
+                        tooltip: '复制',
+                        onPressed: () => Clipboard.setData(
+                          ClipboardData(text: row['answer']),
+                        ),
+                        icon: const Icon(Icons.copy_outlined),
+                      ),
+                    ],
+                  ),
+                  body: SafeArea(
+                    child: ListView(
+                      padding: const EdgeInsets.all(22),
+                      children: [
+                        SelectableText(
+                          row['question'],
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 20,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        SelectableText(
+                          row['answer'],
+                          style: const TextStyle(fontSize: 17, height: 1.6),
+                        ),
+                        const SizedBox(height: 24),
+                        FilledButton.tonal(
+                          onPressed: () {
+                            prompt.text = row['question'];
+                            Navigator.pop(ctx);
+                            pick(0);
+                          },
+                          child: const Text('填回输入框'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
+    if (!initialized) {
+      return Scaffold(
+        body: Center(
+          child: failure.isEmpty
+              ? const CircularProgressIndicator()
+              : TextButton(onPressed: refresh, child: Text('$failure 重试')),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                page == 0 ? 'AutoGLM XRR' : '历史记录',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.5,
+                ),
+              ),
+            ),
+            if (demo && page == 0 && MediaQuery.sizeOf(context).width >= 350)
+              const Padding(
+                padding: EdgeInsets.only(left: 9),
+                child: Text('演示', style: TextStyle(fontSize: 12, color: teal)),
+              ),
+          ],
+        ),
+        actions: [
+          if (page == 0)
+            IconButton(
+              tooltip: '新对话',
+              onPressed: () {
+                prompt.clear();
+                action('reset');
+              },
+              icon: const Icon(Icons.add_comment_outlined),
+            )
+          else if (records.isNotEmpty)
+            IconButton(
+              tooltip: '清空历史',
+              onPressed: clearAll,
+              icon: const Icon(Icons.delete_outline),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 810),
+            child: page == 1
+                ? history()
+                : Column(
+                    children: [
+                      if (MediaQuery.sizeOf(context).height -
+                              MediaQuery.viewInsetsOf(context).bottom >
+                          470)
+                        panel(),
+                      if (notice.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            notice,
+                            style: const TextStyle(color: Colors.deepOrange),
+                          ),
+                        ),
+                      Expanded(child: turn['id'] == null ? empty() : answer()),
+                      if (busy || paused)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TextButton.icon(
+                              onPressed: () => action('pause'),
+                              icon: Icon(
+                                paused
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.pause_rounded,
+                              ),
+                              label: Text(paused ? '继续阅读' : '暂停阅读'),
+                            ),
+                            if (busy)
+                              TextButton.icon(
+                                onPressed: () => action('stop'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xffb74235),
+                                ),
+                                icon: const Icon(Icons.stop_rounded),
+                                label: const Text('停止生成'),
+                              ),
+                          ],
+                        ),
+                      compose(),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: page,
+        onDestinationSelected: pick,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            label: '问答',
+          ),
+          NavigationDestination(icon: Icon(Icons.history_rounded), label: '历史'),
+          NavigationDestination(icon: Icon(Icons.tune_rounded), label: '设置'),
+        ],
+      ),
     );
   }
+}
+
+class Brand extends StatelessWidget {
+  final double size;
+  const Brand({super.key, required this.size});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: teal,
+      borderRadius: BorderRadius.circular(size * .30),
+    ),
+    child: Icon(Icons.graphic_eq_rounded, size: size * .7, color: Colors.white),
+  );
+}
+
+class Preferences extends StatefulWidget {
+  final Data data;
+  final bool ios, shared, activities;
+  const Preferences({
+    super.key,
+    required this.data,
+    required this.ios,
+    required this.shared,
+    required this.activities,
+  });
+  @override
+  State<Preferences> createState() => _PreferencesState();
+}
+
+class _PreferencesState extends State<Preferences> {
+  late final Data config = {...widget.data};
+  late final url = TextEditingController(text: config['url']);
+  late final model = TextEditingController(text: config['model']);
+  late final instruction = TextEditingController(text: config['prompt']);
+  final keyField = TextEditingController();
+  final form = GlobalKey<FormState>();
+  bool clearKey = false;
+  bool hidden = true;
+  PanelMode get mode => selected(config, widget.ios);
+  @override
+  void dispose() {
+    url.dispose();
+    model.dispose();
+    instruction.dispose();
+    keyField.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (!form.currentState!.validate()) return;
+    final erases = widget.data['history'] == true && config['history'] == false;
+    final removes =
+        widget.data['hasKey'] == true &&
+        keyField.text.trim().isEmpty &&
+        (clearKey || url.text.trim() != widget.data['url']);
+    if (erases || removes) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('保存这些更改？'),
+          content: Text(
+            [
+              if (erases) '已保存的问答记录将从本机删除。',
+              if (removes) '之前的 API 密钥将被移除。',
+            ].join('\n'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || ok != true) return;
+    }
+    Navigator.pop(context, {
+      ...config,
+      'url': url.text.trim(),
+      'model': model.text.trim(),
+      'prompt': instruction.text.trim(),
+      'key': keyField.text.trim(),
+      'clearKey': clearKey,
+    });
+  }
+
+  Widget section(String name) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 22, 0, 10),
+    child: Text(
+      name,
+      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+    ),
+  );
+  Widget option(
+    String key,
+    String title,
+    String detail,
+  ) => SwitchListTile.adaptive(
+    title: Text(
+      title,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+    subtitle: Text(detail, style: const TextStyle(fontSize: 12, color: muted)),
+    value: config[key] == true,
+    onChanged: (v) => setState(() {
+      config[key] = v;
+      if (!v && key == 'share' && mode.key == 'share') config['mode'] = 'card';
+    }),
+  );
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('设置'),
+      actions: [TextButton(onPressed: save, child: const Text('保存'))],
+    ),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Form(
+              key: form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  section('交互模式'),
+                  for (final m in available(widget.ios))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: mode.key == m.key ? soft : Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        child: ListTile(
+                          leading: Icon(m.icon, color: teal),
+                          title: Text(
+                            m.title,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            m.subtitle,
+                            style: const TextStyle(fontSize: 12, color: muted),
+                          ),
+                          trailing: Icon(
+                            mode.key == m.key
+                                ? Icons.check_circle_rounded
+                                : Icons.circle_outlined,
+                            color: mode.key == m.key ? teal : Colors.black26,
+                          ),
+                          onTap: () => setState(() {
+                            config['mode'] = m.key;
+                            if (m.key == 'share') config['share'] = true;
+                          }),
+                        ),
+                      ),
+                    ),
+                  Text(
+                    mode.guide,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: muted,
+                      height: 1.65,
+                    ),
+                  ),
+                  if (mode.key == 'reader') ...[
+                    Text('阅读字号  ${config["font"]}'),
+                    Slider(
+                      value: (config['font'] as num? ?? 22).toDouble(),
+                      min: 16,
+                      max: 30,
+                      divisions: 14,
+                      onChanged: (value) =>
+                          setState(() => config['font'] = value.round()),
+                    ),
+                  ],
+                  if (mode.key == 'island') ...[
+                    option('preview', '显示回答片段', '开启后锁屏和灵动岛将显示回答末尾的部分内容。'),
+                    if (!widget.activities)
+                      TextButton(
+                        onPressed: () => bridge.invokeMethod('settings'),
+                        child: const Text('打开系统设置，允许实时活动'),
+                      ),
+                  ],
+                  if (widget.ios) ...[
+                    option('share', '允许分享问答', '可与其他模式同时使用。只在分享面板点发送后提交所选内容。'),
+                    if (!widget.shared)
+                      const Text(
+                        '签名未启用共享 App Group。分享问答不可用，主应用仍可使用。',
+                        style: TextStyle(color: Color(0xffb64724)),
+                      ),
+                  ],
+                  section('模型服务'),
+                  option('demo', '离线演示', '开启时仅产生示例文字。关闭后向下方服务发送提问和已选材料。'),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: url,
+                    autocorrect: false,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'API 基础地址',
+                      helperText: '以 https:// 开头，可填至 /v1。更换地址会清除旧密钥。',
+                      helperMaxLines: 2,
+                    ),
+                    validator: (v) => validEndpoint(v ?? '')
+                        ? null
+                        : '请使用不含账号、参数或密钥的 HTTPS 地址',
+                  ),
+                  const SizedBox(height: 17),
+                  TextFormField(
+                    controller: model,
+                    autocorrect: false,
+                    decoration: const InputDecoration(labelText: '模型名称'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? '请输入服务商的模型 ID' : null,
+                  ),
+                  const SizedBox(height: 17),
+                  TextFormField(
+                    controller: keyField,
+                    obscureText: hidden,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: 'API 密钥',
+                      hintText: config['hasKey'] == true
+                          ? '已保存，留空可沿用'
+                          : '仅在服务需要时填写',
+                      suffixIcon: IconButton(
+                        tooltip: '切换密钥可见性',
+                        icon: Icon(
+                          hidden
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: () => setState(() => hidden = !hidden),
+                      ),
+                    ),
+                  ),
+                  if (config['hasKey'] == true)
+                    CheckboxListTile(
+                      value: clearKey,
+                      onChanged: (value) =>
+                          setState(() => clearKey = value == true),
+                      title: const Text('删除已保存的密钥'),
+                    ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: instruction,
+                    minLines: 2,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      labelText: '系统提示词',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  section('隐私与本机存储'),
+                  option(
+                    'history',
+                    '保留问答记录',
+                    '最多保留 40 次问答。关闭将清空记录。原始图片不会写入历史。',
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    '每次追问最多附带前四轮文字。更换模型、提示词或密钥后会结束当前会话。请只连接可信服务。',
+                    style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  const SizedBox(height: 22),
+                  FilledButton(onPressed: save, child: const Text('保存设置')),
+                  const SizedBox(height: 14),
+                  const Center(
+                    child: Text(
+                      'AutoGLM XRR   ·   0.1.0',
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
