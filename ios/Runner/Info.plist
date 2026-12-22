@@ -72,5 +72,7 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>XRRAppGroup</key>
+	<string>group.com.enoogo.xrr</string>
 </dict>
 </plist>

@@ -92,12 +92,14 @@ String phase(Data turn) => turn['paused'] == true
 void main() => runApp(const XrrApp());
 
 class XrrApp extends StatelessWidget {
-  const XrrApp({super.key});
+  final String? fontFamily;
+  const XrrApp({super.key, this.fontFamily});
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'AutoGLM XRR',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
+      fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(seedColor: teal)
           .copyWith(primary: teal, onSurface: ink, surface: Colors.white),
       scaffoldBackgroundColor: paper,

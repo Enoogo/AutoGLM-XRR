@@ -129,7 +129,7 @@ final class Reader: NSObject, AVPictureInPictureControllerDelegate, AVPictureInP
         UIGraphicsPushContext(ctx)
         UIColor(red: 0.055, green: 0.10, blue: 0.15, alpha: 1).setFill()
         ctx.fill(CGRect(x: 0, y: 0, width: 960, height: 600))
-        ("XRR   /   " + title as NSString).draw(at: CGPoint(x: 44,y: 28), withAttributes: [
+        (("XRR   /   " + title) as NSString).draw(at: CGPoint(x: 44,y: 28), withAttributes: [
             .font:UIFont.boldSystemFont(ofSize: 34), .foregroundColor:UIColor.systemMint])
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 7
@@ -178,5 +178,5 @@ final class Reader: NSObject, AVPictureInPictureControllerDelegate, AVPictureInP
     func pictureInPictureControllerIsPlaybackPaused(_ pip: AVPictureInPictureController) -> Bool { Conversation.main.frozen != nil }
     func pictureInPictureControllerTimeRangeForPlayback(_ pip: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .zero, duration: .positiveInfinity) }
     func pictureInPictureController(_ pip: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions) { drawFrame(force: true) }
-    func pictureInPictureController(_ pip: AVPictureInPictureController, skipByInterval interval: CMTime, completionHandler: @escaping () -> Void) { completionHandler() }
+    func pictureInPictureController(_ pip: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void) { completion() }
 }

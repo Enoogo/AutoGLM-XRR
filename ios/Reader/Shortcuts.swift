@@ -11,7 +11,9 @@ struct AskXRR: LiveActivityIntent {
     @Parameter(title: "附带图片", supportedContentTypes: [.image]) var picture: IntentFile?
 
     @MainActor private func submit(progress: Progress? = nil) async throws -> Exchange {
+        #if canImport(Flutter)
         NativeHost.install()
+        #endif
         let chat = Conversation.main
         let input = try picture.map { try Conversation.jpeg($0.data) }
         let id = try chat.start(question, image: input, fresh: true)

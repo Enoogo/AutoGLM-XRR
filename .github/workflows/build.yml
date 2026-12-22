@@ -4,6 +4,12 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Apple toolchain
+        type: choice
+        options: [xcode-27, macos-26-intel]
+        default: xcode-27
 
 permissions:
   contents: read
@@ -14,19 +20,26 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
         run: |
           ls /Applications | grep Xcode
-          latest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v beta | sort -V | tail -1 || true)
-          if [[ -z "$latest" ]]; then latest=$(ls -d /Applications/Xcode_26*.app | grep -v beta | sort -V | tail -1); fi
-          sudo xcode-select --switch "$latest/Contents/Developer"
+          if [[ -d /Applications/Xcode_27.2.app ]]; then
+            sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           plutil -lint ios/Runner.xcodeproj/project.pbxproj
+      - name: Check Swift sources against the device SDK
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          flags=(-sdk "$sdk" -target arm64-apple-ios26.0 -typecheck -parse-as-library -swift-version 5)
+          xcrun swiftc "${flags[@]}" ios/Shared/*.swift ios/Reader/{Reader,Shortcuts}.swift
+          xcrun swiftc "${flags[@]}" -application-extension -D WIDGET_EXTENSION ios/Shared/{Store,Status}.swift ios/StatusWidget/*.swift
+          xcrun swiftc "${flags[@]}" -application-extension -D SHARE_EXTENSION ios/Shared/{Store,Conversation}.swift ios/AskShare/*.swift
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
@@ -81,7 +94,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --target-platform android-arm64 --no-pub
+      - run: flutter build apk --debug --target-platform android-arm64,android-x64 --no-pub
       - uses: actions/upload-artifact@v4
         with:
           name: XRR-Android-debug

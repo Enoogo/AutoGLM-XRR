@@ -58,7 +58,7 @@ struct Exchange: Codable, Identifiable {
 }
 
 enum Vault {
-    static let group = "group.com.enoogo.xrr"
+    static let group = (Bundle.main.object(forInfoDictionaryKey: "XRRAppGroup") as? String) ?? "group.com.enoogo.xrr"
     static let sharedURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
     static var defaults: UserDefaults {
         if sharedURL != nil, let suite = UserDefaults(suiteName: group) { return suite }
