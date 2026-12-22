@@ -201,6 +201,7 @@ object Assistant {
         val request=Work()
         task=request
         val params=config
+        val sealedKey=prefs.getString("secret","").orEmpty()
         val messages=JSONArray()
         fun row(role:String,text:String) { if(text.isNotEmpty())messages.put(JSONObject().put("role",role).put("content",text)) }
         row("system",params.optString("prompt"))
@@ -240,7 +241,7 @@ object Assistant {
                     conn.connectTimeout=20000;conn.readTimeout=90000
                     conn.setRequestProperty("Content-Type","application/json")
                     conn.setRequestProperty("Accept","text/event-stream")
-                    val key=Secrets.open(prefs.getString("secret","").orEmpty())
+                    val key=Secrets.open(sealedKey)
                     if(key.isNotEmpty())conn.setRequestProperty("Authorization","Bearer $key")
                     val body=JSONObject().put("model",params.getString("model")).put("messages",messages).put("stream",true)
                     conn.outputStream.use { it.write(body.toString().toByteArray()) }

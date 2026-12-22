@@ -21,7 +21,7 @@ enum ResponseReader {
     }
 
     static func request(settings: Settings, question: String, image: Data?,
-                        context: [Exchange]) throws -> URLRequest {
+                        context: [Exchange], credential: String) throws -> URLRequest {
         let end = settings.baseURL.hasSuffix("/chat/completions") ? "" : "/chat/completions"
         guard let url = URL(string: settings.baseURL + end), url.scheme == "https" else { throw Problem("API 地址无效。") }
         var rows = [[String: Any]]()
@@ -41,7 +41,7 @@ enum ResponseReader {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        let secret = Vault.key
+        let secret = credential
         if !secret.isEmpty { req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization") }
         req.httpBody = try JSONSerialization.data(withJSONObject: [
             "model":settings.model, "messages":rows, "stream":true
@@ -115,6 +115,7 @@ final class Conversation: ObservableObject {
         Vault.owner = id
         turn = value
         let options = Vault.settings
+        let credential = options.demo ? "" : Vault.key
         let prior = context
         changed?()
         watcher = Task { [weak self] in
@@ -125,7 +126,7 @@ final class Conversation: ObservableObject {
             }
         }
         worker = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled, self.turn?.id == id else { return }
             do {
                 if options.demo {
                     let demo = "这是一段离线演示，没有发送网络请求。\n\n你问的是「\(String(q.prefix(70)))」。\n\n试试暂停阅读，稍等片刻再继续。你可以停止生成，或者直接发送另一条问题。\n\n在设置里填入模型服务并关闭演示，即可获得真实回答。"
@@ -134,7 +135,7 @@ final class Conversation: ObservableObject {
                         try self.append(String(char), id: id)
                     }
                 } else {
-                    let req = try ResponseReader.request(settings: options, question: q, image: image, context: prior)
+                    let req = try ResponseReader.request(settings: options, question: q, image: image, context: prior, credential: credential)
                     let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
                     defer { session.invalidateAndCancel() }
                     let (bytes, response) = try await session.bytes(for: req)
