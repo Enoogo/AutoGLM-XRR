@@ -1,5 +1,283 @@
 package com.enoogo.xrr
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URL
+import java.security.KeyStore
+import java.util.UUID
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private var channel: MethodChannel? = null
+
+    override fun configureFlutterEngine(engine: FlutterEngine) {
+        super.configureFlutterEngine(engine)
+        Assistant.init(applicationContext)
+        val link = MethodChannel(engine.dartExecutor.binaryMessenger, "com.enoogo.xrr/assistant")
+        channel = link
+        Assistant.channel = link
+        link.setMethodCallHandler { call, result ->
+            try {
+                val data = call.arguments as? Map<*, *> ?: emptyMap<Any,Any>()
+                when (call.method) {
+                    "snapshot" -> result.success(Assistant.snapshot())
+                    "save" -> {
+                        Assistant.configure(data)
+                        if (Assistant.config.optString("mode") != "overlay") stopService(Intent(this, Overlay::class.java))
+                        result.success(null)
+                    }
+                    "send" -> {
+                        Assistant.send(data["question"] as String, data["fresh"] == true)
+                        result.success(Assistant.state())
+                    }
+                    "pause" -> { Assistant.pause(); result.success(Assistant.state()) }
+                    "stop" -> { Assistant.stop(); result.success(Assistant.state()) }
+                    "reset" -> { Assistant.reset(); result.success(Assistant.state()) }
+                    "clear" -> { Assistant.clear(); result.success(null) }
+                    "floating" -> {
+                        val overlay = Intent(this, Overlay::class.java)
+                        if (Assistant.floating) {
+                            stopService(overlay)
+                        } else if (!Settings.canDrawOverlays(this)) {
+                            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                        } else {
+                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(overlay) else startService(overlay)
+                        }
+                        result.success(null)
+                    }
+                    "settings" -> {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("native", if(e is IllegalArgumentException) e.message else "请检查系统权限与连接设置。", null)
+            }
+        }
+    }
+
+    override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        if (Assistant.channel === channel) Assistant.channel = null
+        channel?.setMethodCallHandler(null)
+        super.cleanUpFlutterEngine(engine)
+    }
+}
+
+private object Secrets {
+    private const val ALIAS = "XRR.model.key"
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        return generator.generateKey()
+    }
+    fun seal(text: String): String {
+        if (text.isEmpty()) return ""
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
+    }
+    fun open(text: String): String {
+        if (text.isEmpty()) return ""
+        val raw = Base64.decode(text, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, 12))
+        return String(cipher.doFinal(raw,12,raw.size-12), Charsets.UTF_8)
+    }
+}
+
+object Assistant {
+    private val main = Handler(Looper.getMainLooper())
+    private val pool = Executors.newCachedThreadPool()
+    private lateinit var app: Context
+    private val prefs get() = app.getSharedPreferences("xrr", Context.MODE_PRIVATE)
+    var channel: MethodChannel? = null
+    var overlayUpdate: (() -> Unit)? = null
+    var floating = false
+    var notice = ""
+    private var item = JSONObject()
+    private var freeze: String? = null
+    private val past = mutableListOf<Pair<String,String>>()
+    private var task: Work? = null
+    private class Work {
+        @Volatile var cancelled = false
+        @Volatile var connection: HttpsURLConnection? = null
+    }
+    var config = JSONObject().put("url","https://api.openai.com/v1").put("model","gpt-4o-mini")
+        .put("prompt","请用用户所用的语言回答。先给结论，再解释要点。")
+        .put("mode","overlay").put("demo",true).put("history",true)
+    private fun JSONObject.fields() = keys().asSequence().associateWith { get(it) }
+    private fun archive() = JSONArray(prefs.getString("turns","[]") ?: "[]")
+    val busy get() = task != null
+    val paused get() = freeze != null
+    val answer get() = freeze ?: item.optString("answer")
+    val error get() = item.optString("error")
+    val status get() = item.optString("status")
+    val question get() = item.optString("question")
+
+    fun init(context: Context) {
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        prefs.getString("config",null)?.let { config=JSONObject(it) }
+    }
+    fun state() = mapOf("floating" to floating,"notice" to notice,
+        "current" to (item.fields() + mapOf("paused" to paused,"answer" to answer)))
+    fun snapshot(): Map<String,Any> {
+        val entries = archive()
+        return state() + mapOf("config" to (config.fields() + ("hasKey" to !prefs.getString("secret","").isNullOrEmpty())),
+            "ios" to false, "turns" to (0 until entries.length()).map { entries.getJSONObject(it).fields() })
+    }
+    fun notifyViews() {
+        channel?.invokeMethod("update", state())
+        overlayUpdate?.invoke()
+    }
+    fun configure(data: Map<*, *>) {
+        val old = config
+        val next=JSONObject()
+        for(k in listOf("mode","url","prompt","model","demo","history")) next.put(k,data[k])
+        val address=Uri.parse(next.getString("url"))
+        require(address.scheme=="https" && !address.host.isNullOrEmpty() && address.userInfo==null && address.query==null && address.fragment==null) { "API 地址必须使用 HTTPS。" }
+        val secret=(data["key"] as? String).orEmpty().trim()
+        val change=old.optString("url")!=next.optString("url") || data["clearKey"]==true || secret.isNotEmpty()
+        val edit=prefs.edit().putString("config",next.toString())
+        if(change)edit.putString("secret",Secrets.seal(secret))
+        if(!next.optBoolean("history"))edit.remove("turns")
+        config=next
+        edit.apply()
+        if(change||listOf("model","demo","prompt").any{old.opt(it)!=next.opt(it)})reset()
+    }
+    fun pause() { freeze=if(paused)null else answer;notifyViews() }
+    fun stop() {
+        val work=task?:return
+        work.cancelled=true
+        pool.execute { work.connection?.disconnect() }
+        finish(work,"stopped")
+    }
+    fun reset() { stop();past.clear();item=JSONObject();freeze=null;notifyViews() }
+    fun clear() { reset();prefs.edit().remove("turns").apply() }
+    private fun finish(work:Work, phase:String, message:String="") {
+        if(work !== task)return
+        task=null
+        item.put("status",phase).put("error",message)
+        if(phase=="done"){
+            past.add(question to item.optString("answer").take(6000))
+            if(past.size>4)past.removeAt(0)
+        } else freeze=null
+        if(config.optBoolean("history",true)&&item.optString("answer").isNotEmpty()){
+            val entries=archive()
+            val next=JSONArray().put(item)
+            for(i in 0 until minOf(39,entries.length()))next.put(entries.get(i))
+            prefs.edit().putString("turns",next.toString()).apply()
+        }
+        notifyViews()
+    }
+    fun send(input:String,fresh:Boolean=false) {
+        val q=input.trim()
+        require(q.isNotEmpty() && q.length<=16000) {"请输入 1 到 16000 字的问题。"}
+        stop()
+        if(fresh)past.clear()
+        freeze=null
+        val request=Work()
+        task=request
+        val params=config
+        val messages=JSONArray()
+        fun row(role:String,text:String) { if(text.isNotEmpty())messages.put(JSONObject().put("role",role).put("content",text)) }
+        row("system",params.optString("prompt"))
+        past.forEach { row("user",it.first);row("assistant",it.second) }
+        row("user",q)
+        item=JSONObject().put("question",q).put("answer","").put("time",System.currentTimeMillis())
+            .put("id",UUID.randomUUID().toString()).put("status","streaming")
+        notifyViews()
+        pool.execute {
+            val text=StringBuilder()
+            var last=0L
+            fun append(chunk:String) {
+                if(request.cancelled)return
+                text.append(chunk)
+                if(text.length>150000)throw IllegalStateException()
+                val now=System.currentTimeMillis()
+                if(now-last<80)return
+                last=now
+                val snapshot=text.toString()
+                main.post { if(task===request){item.put("answer",snapshot);notifyViews()} }
+            }
+            try {
+                if(params.optBoolean("demo",true)) {
+                    for(c in "这是离线演示，没有发送网络请求。\n\n你问的是「${q.take(70)}」。\n\n可以暂停阅读、停止生成或直接发送新问题。关闭演示并配置模型即可获得真实回答。"){
+                        if(request.cancelled)break
+                        Thread.sleep(65); append(c.toString())
+                    }
+                } else {
+                    val base=params.getString("url").trimEnd('/')
+                    val url=if(base.endsWith("/chat/completions"))base else "$base/chat/completions"
+                    val conn=URL(url).openConnection() as HttpsURLConnection
+                    request.connection=conn
+                    if(request.cancelled)return@execute
+                    conn.instanceFollowRedirects=false
+                    conn.doOutput=true
+                    conn.requestMethod="POST"
+                    conn.connectTimeout=20000;conn.readTimeout=90000
+                    conn.setRequestProperty("Content-Type","application/json")
+                    conn.setRequestProperty("Accept","text/event-stream")
+                    val key=Secrets.open(prefs.getString("secret","").orEmpty())
+                    if(key.isNotEmpty())conn.setRequestProperty("Authorization","Bearer $key")
+                    val body=JSONObject().put("model",params.getString("model")).put("messages",messages).put("stream",true)
+                    conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                    val code=conn.responseCode
+                    if(code !in 200..299){
+                        main.post { finish(request,"failed","HTTP $code · 请核对地址、模型、密钥或用量。") }
+                        return@execute
+                    }
+                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val raw=StringBuilder()
+                        var sse=false
+                        while(!request.cancelled) {
+                            val line=reader.readLine()?:break
+                            if(line.startsWith("data:")){
+                                sse=true
+                                val payload=line.substring(5).trim()
+                                if(payload=="[DONE]")break
+                                if(payload.isEmpty())continue
+                                val delta=JSONObject(payload).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
+                                if(delta!=null&&!delta.isNull("content"))append(delta.optString("content"))
+                            } else if(!sse && !line.startsWith(":") && !line.startsWith("event:") && !line.startsWith("id:")){
+                                raw.append(line)
+                                if(raw.length>2000000)throw IllegalStateException()
+                            }
+                        }
+                        if(!sse&&!request.cancelled)append(JSONObject(raw.toString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"))
+                    }
+                }
+                main.post {
+                    if(task===request){
+                        item.put("answer",text.toString())
+                        if(text.isEmpty())finish(request,"failed","服务没有返回文字。") else finish(request,"done")
+                    }
+                }
+            } catch (_: Exception) {
+                main.post { finish(request,"failed","网络中断或服务响应无效，请检查 API 设置后重试。") }
+            } finally {request.connection?.disconnect()}
+        }
+    }
+}
