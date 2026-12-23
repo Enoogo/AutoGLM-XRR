@@ -177,7 +177,7 @@ object Assistant {
         .put("mode","overlay").put("modes", JSONArray().put("overlay").put("app"))
         .put("demo",true).put("history",true).put("slowMode",false).put("concealOverlay",false)
         .put("maxTokens", JSONObject.NULL).put("temperature", JSONObject.NULL).put("topP", JSONObject.NULL)
-        .put("continuousListening",false).put("wakeWords","你好小智")
+        .put("continuousListening",false).put("wakeWords","你好小智").put("historyLimit",40)
     private fun nativeValue(value: Any?): Any? = when (value) {
         is JSONArray -> (0 until value.length()).map { nativeValue(value.opt(it)) }
         is JSONObject -> value.keys().asSequence().associateWith { nativeValue(value.opt(it)) }
@@ -186,6 +186,14 @@ object Assistant {
     }
     private fun JSONObject.fields() = keys().asSequence().associateWith { nativeValue(opt(it)) }
     private fun archive() = JSONArray(prefs.getString("turns","[]") ?: "[]")
+    private fun trimArchive() {
+        val limit = config.optInt("historyLimit", 40).coerceIn(1, 200)
+        val entries = archive()
+        if (entries.length() <= limit) return
+        val trimmed = JSONArray()
+        for (i in 0 until limit) trimmed.put(entries.get(i))
+        prefs.edit().putString("turns", trimmed.toString()).apply()
+    }
     fun log(message: String) {
         val line = "[${System.currentTimeMillis()}] ${message.take(500)}\n"
         val old = prefs.getString("logs", "") ?: ""
@@ -294,7 +302,7 @@ object Assistant {
     fun configure(data: Map<*, *>) {
         val old = config
         val next=JSONObject()
-        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP")) next.put(k,data[k])
+        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP","historyLimit")) next.put(k,data[k])
         val requested = (data["modes"] as? List<*>)?.map { it.toString() }?.distinct()
             ?.filter { it in listOf("app", "overlay") }.orEmpty()
         val modes = if (requested.isEmpty()) listOf(data["mode"]?.toString() ?: "app") else requested
@@ -309,6 +317,7 @@ object Assistant {
         if(!next.optBoolean("history"))edit.remove("turns")
         config=next
         edit.apply()
+        trimArchive()
         if(change||listOf("model","demo","prompt").any{old.opt(it)!=next.opt(it)})reset()
     }
     fun pause() { freeze=if(paused)null else answer;notifyViews() }
@@ -332,7 +341,8 @@ object Assistant {
         if(config.optBoolean("history",true)&&item.optString("answer").isNotEmpty()){
             val entries=archive()
             val next=JSONArray().put(item)
-            for(i in 0 until minOf(39,entries.length()))next.put(entries.get(i))
+            val limit=config.optInt("historyLimit",40).coerceIn(1,200)
+            for(i in 0 until minOf(limit-1,entries.length()))next.put(entries.get(i))
             prefs.edit().putString("turns",next.toString()).apply()
         }
         notifyViews()

@@ -18,11 +18,12 @@ struct Settings: Codable {
     var maxTokens: Int?
     var temperature: Double?
     var topP: Double?
+    var historyLimit = 40
 
     var fields: [String: Any] {
         var value: [String: Any] = ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
-         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "hasKey": !Vault.key.isEmpty]
+         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "historyLimit": historyLimit, "hasKey": !Vault.key.isEmpty]
         if let maxTokens { value["maxTokens"] = maxTokens }
         if let temperature { value["temperature"] = temperature }
         if let topP { value["topP"] = topP }
@@ -58,6 +59,7 @@ struct Settings: Codable {
         maxTokens = Self.integer(data["maxTokens"])
         temperature = Self.double(data["temperature"])
         topP = Self.double(data["topP"])
+        historyLimit = min(200, max(1, Self.integer(data["historyLimit"]) ?? 40))
     }
 
     private static func integer(_ value: Any?) -> Int? {
@@ -75,7 +77,7 @@ struct Settings: Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP, historyLimit
     }
 
     init(from decoder: Decoder) throws {
@@ -96,6 +98,7 @@ struct Settings: Codable {
         maxTokens = try values.decodeIfPresent(Int.self, forKey: .maxTokens)
         temperature = try values.decodeIfPresent(Double.self, forKey: .temperature)
         topP = try values.decodeIfPresent(Double.self, forKey: .topP)
+        historyLimit = min(200, max(1, try values.decodeIfPresent(Int.self, forKey: .historyLimit) ?? 40))
     }
 
     func isEnabled(_ key: String) -> Bool { modes.contains(key) }
@@ -215,6 +218,7 @@ enum Vault {
         if !input.isEmpty { try setKey(input) }
         else if changed || clear { try setKey("") }
         settings = selected
+        trimHistory()
         if !selected.saveHistory { clearHistory() }
     }
 
@@ -234,7 +238,7 @@ enum Vault {
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
     static func history() -> [Exchange] {
-        files().prefix(40).compactMap { url in
+        files().prefix(settings.historyLimit).compactMap { url in
             guard let data = try? Data(contentsOf: url) else { return nil }
             return try? JSONDecoder().decode(Exchange.self, from: data)
         }
@@ -243,10 +247,14 @@ enum Vault {
         guard settings.saveHistory, !exchange.answer.isEmpty, let data = try? JSONEncoder().encode(exchange) else { return }
         let url = root.appendingPathComponent("\(exchange.timestamp)-\(exchange.id).json")
         try? data.write(to: url, options: [.atomic, .completeFileProtection])
-        for old in files().dropFirst(40) { try? FileManager.default.removeItem(at: old) }
+        for old in files().dropFirst(settings.historyLimit) { try? FileManager.default.removeItem(at: old) }
     }
     static func clearHistory() {
         for file in files() { try? FileManager.default.removeItem(at: file) }
+    }
+
+    static func trimHistory() {
+        for old in files().dropFirst(settings.historyLimit) { try? FileManager.default.removeItem(at: old) }
     }
 
     static var owner: String {

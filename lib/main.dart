@@ -1010,6 +1010,9 @@ class _PreferencesState extends State<Preferences> {
   late final topP = TextEditingController(
     text: config['topP']?.toString() ?? '',
   );
+  late final historyLimit = TextEditingController(
+    text: (config['historyLimit'] ?? 40).toString(),
+  );
   late final wakeWords = TextEditingController(
     text: config['wakeWords'] ?? '你好小智',
   );
@@ -1052,6 +1055,7 @@ class _PreferencesState extends State<Preferences> {
     maxTokens.dispose();
     temperature.dispose();
     topP.dispose();
+    historyLimit.dispose();
     wakeWords.dispose();
     keyField.dispose();
     super.dispose();
@@ -1062,6 +1066,7 @@ class _PreferencesState extends State<Preferences> {
     final parsedMaxTokens = int.tryParse(maxTokens.text.trim());
     final parsedTemperature = double.tryParse(temperature.text.trim());
     final parsedTopP = double.tryParse(topP.text.trim());
+    final parsedHistoryLimit = int.tryParse(historyLimit.text.trim());
     if (maxTokens.text.trim().isNotEmpty &&
         (parsedMaxTokens == null ||
             parsedMaxTokens < 1 ||
@@ -1083,6 +1088,13 @@ class _PreferencesState extends State<Preferences> {
         (parsedTopP == null || parsedTopP <= 0 || parsedTopP > 1)) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Top-P 应大于 0 且不超过 1')));
+      return;
+    }
+    if (parsedHistoryLimit == null ||
+        parsedHistoryLimit < 1 ||
+        parsedHistoryLimit > 200) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('历史记录数量应为 1 到 200')));
       return;
     }
     final erases = widget.data['history'] == true && config['history'] == false;
@@ -1123,6 +1135,7 @@ class _PreferencesState extends State<Preferences> {
       'maxTokens': parsedMaxTokens,
       'temperature': parsedTemperature,
       'topP': parsedTopP,
+      'historyLimit': parsedHistoryLimit,
       'wakeWords': wakeWords.text.trim(),
       'key': keyField.text.trim(),
       'clearKey': clearKey,
@@ -1319,6 +1332,7 @@ class _PreferencesState extends State<Preferences> {
       'maxTokens': maxTokens.text.trim(),
       'temperature': temperature.text.trim(),
       'topP': topP.text.trim(),
+      'historyLimit': historyLimit.text.trim(),
       'wakeWords': wakeWords.text.trim(),
       'key': '<已隐藏>',
       'hasKey': config['hasKey'] == true,
@@ -1370,6 +1384,8 @@ class _PreferencesState extends State<Preferences> {
       maxTokens.text = imported['maxTokens']?.toString() ?? '';
       temperature.text = imported['temperature']?.toString() ?? '';
       topP.text = imported['topP']?.toString() ?? '';
+      historyLimit.text =
+          imported['historyLimit']?.toString() ?? historyLimit.text;
       wakeWords.text = imported['wakeWords']?.toString() ?? wakeWords.text;
       imported.remove('key');
       imported.remove('hasKey');
@@ -1803,7 +1819,16 @@ class _PreferencesState extends State<Preferences> {
                   option(
                     'history',
                     '保留问答记录',
-                    '最多保留 40 次问答。关闭将清空记录。原始图片不会写入历史。',
+                    '最多保留下方数量的问答。关闭将清空记录。原始图片不会写入历史。',
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: historyLimit,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '最多保留的问答数量',
+                      helperText: '范围 1 到 200，减少数量可以降低本机存储和隐私暴露。',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   const Text(
