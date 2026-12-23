@@ -101,6 +101,28 @@ enum Vault {
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "settings") }
     }
 
+    static func list(_ key: String) -> [[String: Any]] {
+        guard let data = defaults.data(forKey: key),
+              let value = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        return value
+    }
+
+    static func saveList(_ key: String, _ value: [[String: Any]]) {
+        guard JSONSerialization.isValidJSONObject(value),
+              let data = try? JSONSerialization.data(withJSONObject: value) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    static var profiles: [[String: Any]] {
+        get { list("modelProfiles") }
+        set { saveList("modelProfiles", newValue) }
+    }
+
+    static var templates: [[String: Any]] {
+        get { list("taskTemplates") }
+        set { saveList("taskTemplates", newValue) }
+    }
+
     private static var query: [String: Any] {
         var value: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

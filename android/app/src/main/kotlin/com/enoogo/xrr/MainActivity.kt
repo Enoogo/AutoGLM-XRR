@@ -52,6 +52,18 @@ class MainActivity : FlutterActivity() {
                     "stop" -> { Assistant.stop(); result.success(Assistant.state()) }
                     "reset" -> { Assistant.reset(); result.success(Assistant.state()) }
                     "clear" -> { Assistant.clear(); result.success(null) }
+                    "saveProfile" -> { Assistant.saveList("profiles", data); result.success(Assistant.snapshot()) }
+                    "deleteProfile" -> { Assistant.deleteList("profiles", data["id"]?.toString()); result.success(Assistant.snapshot()) }
+                    "saveTemplate" -> { Assistant.saveList("templates", data); result.success(Assistant.snapshot()) }
+                    "deleteTemplate" -> { Assistant.deleteList("templates", data["id"]?.toString()); result.success(Assistant.snapshot()) }
+                    "shareText" -> {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, data["text"]?.toString().orEmpty())
+                        }
+                        startActivity(Intent.createChooser(intent, "分享 XRR 回答"))
+                        result.success(null)
+                    }
                     "floating" -> {
                         if (!Assistant.isEnabled("overlay")) {
                             result.error("mode", "悬浮窗模式未启用，请先在设置中开启。", null)
@@ -140,6 +152,34 @@ object Assistant {
     }
     private fun JSONObject.fields() = keys().asSequence().associateWith { nativeValue(opt(it)) }
     private fun archive() = JSONArray(prefs.getString("turns","[]") ?: "[]")
+    private fun storedList(key: String): List<Map<String, Any?>> {
+        val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
+        return (0 until array.length()).mapNotNull { index ->
+            val row = array.optJSONObject(index) ?: return@mapNotNull null
+            row.keys().asSequence().associateWith { nativeValue(row.opt(it)) }
+        }
+    }
+    fun saveList(key: String, data: Map<*, *>) {
+        val id = data["id"]?.toString()?.ifBlank { UUID.randomUUID().toString() } ?: UUID.randomUUID().toString()
+        val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
+        val next = JSONArray()
+        for (index in 0 until array.length()) {
+            val row = array.optJSONObject(index) ?: continue
+            if (row.optString("id") != id) next.put(row)
+        }
+        next.put(JSONObject(data.mapKeys { it.key.toString() }.mapValues { it.value ?: JSONObject.NULL }).put("id", id))
+        prefs.edit().putString(key, next.toString()).apply()
+    }
+    fun deleteList(key: String, id: String?) {
+        if (id.isNullOrBlank()) return
+        val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
+        val next = JSONArray()
+        for (index in 0 until array.length()) {
+            val row = array.optJSONObject(index) ?: continue
+            if (row.optString("id") != id) next.put(row)
+        }
+        prefs.edit().putString(key, next.toString()).apply()
+    }
     val busy get() = task != null
     val paused get() = freeze != null
     val answer get() = freeze ?: item.optString("answer")
@@ -157,7 +197,10 @@ object Assistant {
     fun snapshot(): Map<String,Any> {
         val entries = archive()
         return state() + mapOf("config" to (config.fields() + ("hasKey" to !prefs.getString("secret","").isNullOrEmpty())),
-            "ios" to false, "turns" to (0 until entries.length()).map { entries.getJSONObject(it).fields() })
+            "ios" to false,
+            "profiles" to storedList("profiles"),
+            "templates" to storedList("templates"),
+            "turns" to (0 until entries.length()).map { entries.getJSONObject(it).fields() })
     }
     fun isEnabled(key: String): Boolean {
         val modes = config.optJSONArray("modes")

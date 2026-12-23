@@ -175,6 +175,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   String failure = '', notice = '';
   Data config = {}, turn = {};
   List<Data> records = [];
+  List<Data> profiles = [], templates = [];
   PanelMode get mode => selected(config, ios);
   bool get busy => turn['status'] == 'streaming';
   bool get paused => turn['paused'] == true;
@@ -225,6 +226,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         shared = data['shared'] == true;
         activities = data['activities'] != false;
         records = ((data['turns'] ?? []) as List).map(fields).toList();
+        profiles = ((data['profiles'] ?? []) as List).map(fields).toList();
+        templates = ((data['templates'] ?? []) as List).map(fields).toList();
         initialized = true;
         failure = '';
       }
@@ -302,6 +305,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ios: ios,
           shared: shared,
           activities: activities,
+          profiles: profiles,
+          templates: templates,
         ),
       ),
     );
@@ -339,6 +344,47 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
     if (ok == true) {
       await action('clear');
+    }
+  }
+
+  Future<void> chooseTemplate() async {
+    if (templates.isEmpty) {
+      toast('还没有任务模板，请在设置中添加。');
+      return;
+    }
+    final picked = await showModalBottomSheet<Data>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 20),
+          children: [
+            const ListTile(
+              title: Text(
+                '选择任务模板',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text('选中后仍可编辑，再点发送。'),
+            ),
+            for (final template in templates)
+              ListTile(
+                leading: const Icon(Icons.bookmark_outline, color: teal),
+                title: Text(template['name']?.toString() ?? '未命名模板'),
+                subtitle: Text(
+                  template['content']?.toString() ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => Navigator.pop(ctx, template),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) {
+      prompt.text = picked['content']?.toString() ?? '';
+      prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
     }
   }
 
@@ -611,6 +657,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
           ),
         ),
+        IconButton(
+          tooltip: '任务模板',
+          onPressed: chooseTemplate,
+          icon: const Icon(Icons.bookmarks_outlined, color: muted),
+        ),
         IconButton.filled(
           onPressed: sending ? null : send,
           tooltip: '发送',
@@ -664,6 +715,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           ClipboardData(text: row['answer']),
                         ),
                         icon: const Icon(Icons.copy_outlined),
+                      ),
+                      IconButton(
+                        tooltip: '分享',
+                        onPressed: () => bridge.invokeMethod('shareText', {
+                          'text': '${row['question']}\n\n${row['answer']}',
+                        }),
+                        icon: const Icon(Icons.share_outlined),
                       ),
                     ],
                   ),
@@ -842,12 +900,15 @@ class Brand extends StatelessWidget {
 class Preferences extends StatefulWidget {
   final Data data;
   final bool ios, shared, activities;
+  final List<Data> profiles, templates;
   const Preferences({
     super.key,
     required this.data,
     required this.ios,
     required this.shared,
     required this.activities,
+    required this.profiles,
+    required this.templates,
   });
   @override
   State<Preferences> createState() => _PreferencesState();
@@ -860,6 +921,8 @@ class _PreferencesState extends State<Preferences> {
   late final instruction = TextEditingController(text: config['prompt']);
   final keyField = TextEditingController();
   final form = GlobalKey<FormState>();
+  late List<Data> profiles = widget.profiles.map(fields).toList();
+  late List<Data> templates = widget.templates.map(fields).toList();
   bool clearKey = false;
   bool hidden = true;
   PanelMode get mode => selected(config, widget.ios);
@@ -944,6 +1007,109 @@ class _PreferencesState extends State<Preferences> {
       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
     ),
   );
+
+  Future<String?> askName(String title, {String initial = ''}) async {
+    final controller = TextEditingController(text: initial);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return value?.isEmpty == true ? null : value;
+  }
+
+  Future<void> saveProfile() async {
+    final name = await askName('保存模型配置档');
+    if (name == null) return;
+    final result = await bridge.invokeMethod('saveProfile', {
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'name': name,
+      'url': url.text.trim(),
+      'model': model.text.trim(),
+      'prompt': instruction.text.trim(),
+      'demo': config['demo'] == true,
+    });
+    if (result is Map) {
+      profiles = ((result['profiles'] ?? []) as List).map(fields).toList();
+      setState(() {});
+    }
+  }
+
+  Future<void> addTemplate() async {
+    final name = await askName('添加任务模板');
+    if (!mounted || name == null) return;
+    final contentController = TextEditingController();
+    final content = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(name),
+        content: TextField(
+          controller: contentController,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 7,
+          decoration: const InputDecoration(
+            labelText: '任务内容',
+            hintText: '例如：把这段内容总结成三个要点。',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, contentController.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    contentController.dispose();
+    if (content == null || content.isEmpty) return;
+    final result = await bridge.invokeMethod('saveTemplate', {
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'name': name,
+      'content': content,
+    });
+    if (result is Map) {
+      templates = ((result['templates'] ?? []) as List).map(fields).toList();
+      setState(() {});
+    }
+  }
+
+  Future<void> deleteStored(String kind, String id) async {
+    final result = await bridge.invokeMethod(
+      kind == 'profile' ? 'deleteProfile' : 'deleteTemplate',
+      {'id': id},
+    );
+    if (result is Map) {
+      if (kind == 'profile') {
+        profiles = ((result['profiles'] ?? []) as List).map(fields).toList();
+      } else {
+        templates = ((result['templates'] ?? []) as List).map(fields).toList();
+      }
+      setState(() {});
+    }
+  }
+
   Widget option(String key, String title, String detail) =>
       SwitchListTile.adaptive(
         title: Text(
@@ -1133,6 +1299,75 @@ class _PreferencesState extends State<Preferences> {
                       alignLabelWithHint: true,
                     ),
                   ),
+                  section('模型配置档'),
+                  const Text(
+                    '把常用的 API 地址、模型和提示词保存为配置档，切换时只需选择一条。密钥不会写入配置档。',
+                    style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  for (final profile in profiles)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.account_tree_outlined,
+                        color: teal,
+                      ),
+                      title: Text(profile['name']?.toString() ?? '未命名配置档'),
+                      subtitle: Text(
+                        '${profile['model'] ?? ''} · ${profile['url'] ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        url.text = profile['url']?.toString() ?? url.text;
+                        model.text = profile['model']?.toString() ?? model.text;
+                        instruction.text =
+                            profile['prompt']?.toString() ?? instruction.text;
+                        config['demo'] = profile['demo'] == true;
+                        setState(() {});
+                      },
+                      trailing: IconButton(
+                        tooltip: '删除配置档',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => deleteStored(
+                          'profile',
+                          profile['id']?.toString() ?? '',
+                        ),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: saveProfile,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('保存当前为配置档'),
+                  ),
+                  section('任务模板'),
+                  const Text(
+                    '模板只保存任务文字，不会自动执行。首页输入框旁的书签按钮可以快速填入。',
+                    style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  for (final template in templates)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.bookmark_outline, color: teal),
+                      title: Text(template['name']?.toString() ?? '未命名模板'),
+                      subtitle: Text(
+                        template['content']?.toString() ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: IconButton(
+                        tooltip: '删除模板',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => deleteStored(
+                          'template',
+                          template['id']?.toString() ?? '',
+                        ),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: addTemplate,
+                    icon: const Icon(Icons.add),
+                    label: const Text('添加任务模板'),
+                  ),
                   section('隐私与本机存储'),
                   option(
                     'history',
@@ -1149,7 +1384,7 @@ class _PreferencesState extends State<Preferences> {
                   const SizedBox(height: 14),
                   const Center(
                     child: Text(
-                      'AutoGLM XRR   ·   0.1.1',
+                      'AutoGLM XRR   ·   0.1.2',
                       style: TextStyle(color: muted, fontSize: 12),
                     ),
                   ),

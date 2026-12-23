@@ -72,6 +72,20 @@ void main() {
         'activities': true,
         'config': config,
         'current': current,
+        'profiles': [
+          {
+            'id': 'p1',
+            'name': '演示模型',
+            'url': 'https://api.openai.com/v1',
+            'model': 'gpt-4o-mini',
+            'prompt': '先给结论。',
+            'demo': true,
+          },
+        ],
+        'templates': [
+          {'id': 't1', 'name': '三点总结', 'content': '把这段内容整理成三个要点。'},
+          {'id': 't2', 'name': '制定计划', 'content': '根据我的目标制定一个可执行的计划。'},
+        ],
         'turns': [
           first,
           {
@@ -137,6 +151,8 @@ void main() {
     await scrollTo('模型服务');
     await tap('离线演示');
     await snap('provider');
+    await scrollTo('模型配置档');
+    await snap('profiles-templates');
     await scrollTo('隐私与本机存储');
     await tap('保留问答记录');
     await tap('保存设置');
@@ -172,4 +188,3 @@ void main() {
     await snap('android');
   });
 }
-

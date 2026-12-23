@@ -39,6 +39,8 @@ enum NativeHost {
                     case "snapshot":
                         var values = state()
                         values["config"] = Vault.settings.fields
+                        values["profiles"] = Vault.profiles
+                        values["templates"] = Vault.templates
                         values["turns"] = Vault.history().map(\.fields)
                         values["ios"] = true
                         values["shared"] = Vault.sharedURL != nil
@@ -63,6 +65,46 @@ enum NativeHost {
                     case "pause": chat.pause(chat.frozen == nil); Reader.shared.refresh(); result(state())
                     case "reset": chat.reset(); result(state())
                     case "clear": chat.reset(); Vault.clearHistory(); result(nil)
+                    case "saveProfile":
+                        var profile = data
+                        profile["id"] = profile["id"] as? String ?? UUID().uuidString
+                        var profiles = Vault.profiles.filter { ($0["id"] as? String) != (profile["id"] as? String) }
+                        profiles.append(profile)
+                        Vault.profiles = profiles
+                        var values = state()
+                        values["profiles"] = Vault.profiles
+                        values["templates"] = Vault.templates
+                        result(values)
+                    case "deleteProfile":
+                        let id = data["id"] as? String ?? ""
+                        Vault.profiles = Vault.profiles.filter { ($0["id"] as? String) != id }
+                        var values = state()
+                        values["profiles"] = Vault.profiles
+                        values["templates"] = Vault.templates
+                        result(values)
+                    case "saveTemplate":
+                        var template = data
+                        template["id"] = template["id"] as? String ?? UUID().uuidString
+                        var templates = Vault.templates.filter { ($0["id"] as? String) != (template["id"] as? String) }
+                        templates.append(template)
+                        Vault.templates = templates
+                        var values = state()
+                        values["profiles"] = Vault.profiles
+                        values["templates"] = Vault.templates
+                        result(values)
+                    case "deleteTemplate":
+                        let id = data["id"] as? String ?? ""
+                        Vault.templates = Vault.templates.filter { ($0["id"] as? String) != id }
+                        var values = state()
+                        values["profiles"] = Vault.profiles
+                        values["templates"] = Vault.templates
+                        result(values)
+                    case "shareText":
+                        let text = data["text"] as? String ?? ""
+                        let controller = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+                        let presenter = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+                        presenter?.present(controller, animated: true)
+                        result(nil)
                     case "floating":
                         guard Vault.settings.isEnabled("reader") else {
                             result(FlutterError(code: "mode", message: "画中画阅读模式未启用。请在设置中开启。", details: nil))
