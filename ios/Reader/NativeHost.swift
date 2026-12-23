@@ -105,6 +105,15 @@ enum NativeHost {
                         let presenter = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
                         presenter?.present(controller, animated: true)
                         result(nil)
+                    case "voice":
+                        SpeechInput.shared.toggle { text, error in
+                            if let text { channel?.invokeMethod("voiceResult", arguments: text) }
+                            if let error { channel?.invokeMethod("voiceError", arguments: error) }
+                        }
+                        result(true)
+                    case "voiceStop":
+                        SpeechInput.shared.stop()
+                        result(nil)
                     case "floating":
                         guard Vault.settings.isEnabled("reader") else {
                             result(FlutterError(code: "mode", message: "画中画阅读模式未启用。请在设置中开启。", details: nil))

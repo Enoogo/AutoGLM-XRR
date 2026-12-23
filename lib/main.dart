@@ -170,7 +170,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       floating = false,
       shared = true,
       activities = true,
-      sending = false;
+      sending = false,
+      voiceListening = false;
   int page = 0;
   String failure = '', notice = '';
   Data config = {}, turn = {};
@@ -188,6 +189,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     bridge.setMethodCallHandler((call) async {
       if (call.method == 'update' && mounted) {
         update(fields(call.arguments));
+      }
+      if (call.method == 'voiceResult' && mounted) {
+        setState(() => voiceListening = false);
+        prompt.text = call.arguments?.toString() ?? '';
+        prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
+      }
+      if (call.method == 'voiceError' && mounted) {
+        setState(() => voiceListening = false);
+        toast(call.arguments?.toString() ?? '语音识别失败');
       }
     });
     refresh();
@@ -386,6 +396,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       prompt.text = picked['content']?.toString() ?? '';
       prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
     }
+  }
+
+  Future<void> voice() async {
+    if (voiceListening) {
+      await bridge.invokeMethod('voiceStop');
+      if (mounted) setState(() => voiceListening = false);
+      return;
+    }
+    final ok = await bridge.invokeMethod('voice');
+    if (ok == true && mounted) setState(() => voiceListening = true);
   }
 
   void help() {
@@ -661,6 +681,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           tooltip: '任务模板',
           onPressed: chooseTemplate,
           icon: const Icon(Icons.bookmarks_outlined, color: muted),
+        ),
+        IconButton(
+          tooltip: voiceListening ? '停止录音' : '语音输入',
+          onPressed: voice,
+          icon: Icon(
+            voiceListening
+                ? Icons.stop_circle_outlined
+                : Icons.mic_none_rounded,
+            color: voiceListening ? Colors.deepOrange : muted,
+          ),
         ),
         IconButton.filled(
           onPressed: sending ? null : send,
@@ -1238,6 +1268,11 @@ class _PreferencesState extends State<Preferences> {
                   ],
                   section('模型服务'),
                   option('demo', '离线演示', '开启时仅产生示例文字。关闭后向下方服务发送提问和已选材料。'),
+                  option(
+                    'slowMode',
+                    '慢工出细活模式',
+                    '对支持的 DeepSeek Flash 模型请求更高推理档，响应可能更慢。',
+                  ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: url,

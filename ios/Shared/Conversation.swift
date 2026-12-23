@@ -43,9 +43,13 @@ enum ResponseReader {
         req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         let secret = credential
         if !secret.isEmpty { req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization") }
-        req.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model":settings.model, "messages":rows, "stream":true
-        ])
+        var body: [String: Any] = ["model": settings.model, "messages": rows, "stream": true]
+        let deepSeek = settings.model.lowercased().contains("deepseek-flash") || settings.model.lowercased().contains("deepseek-v4-flash")
+        if settings.slowMode && deepSeek {
+            body["thinking"] = ["type": "enabled"]
+            body["reasoning_effort"] = "max"
+        }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return req
     }
 }

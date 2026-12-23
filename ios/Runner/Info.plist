@@ -72,6 +72,10 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>AutoGLM XRR 需要麦克风把语音转换成问题文字。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>AutoGLM XRR 需要语音识别将你的问题填入输入框。</string>
 	<key>XRRAppGroup</key>
 	<string>group.com.enoogo.xrr</string>
 </dict>

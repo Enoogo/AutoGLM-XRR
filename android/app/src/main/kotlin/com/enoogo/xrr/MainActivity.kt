@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -27,6 +28,7 @@ import javax.net.ssl.HttpsURLConnection
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private val voiceRequestCode = 7351
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
@@ -64,6 +66,16 @@ class MainActivity : FlutterActivity() {
                         startActivity(Intent.createChooser(intent, "分享 XRR 回答"))
                         result.success(null)
                     }
+                    "voice" -> {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "请说出问题")
+                        }
+                        startActivityForResult(intent, voiceRequestCode)
+                        result.success(true)
+                    }
+                    "voiceStop" -> result.success(null)
                     "floating" -> {
                         if (!Assistant.isEnabled("overlay")) {
                             result.error("mode", "悬浮窗模式未启用，请先在设置中开启。", null)
@@ -95,6 +107,19 @@ class MainActivity : FlutterActivity() {
         if (Assistant.channel === channel) Assistant.channel = null
         channel?.setMethodCallHandler(null)
         super.cleanUpFlutterEngine(engine)
+    }
+
+    @Deprecated("Android activity result compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != voiceRequestCode) return
+        if (resultCode == RESULT_OK) {
+            val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) channel?.invokeMethod("voiceResult", text)
+            else channel?.invokeMethod("voiceError", "没有识别到文字")
+        } else {
+            channel?.invokeMethod("voiceError", "语音输入已取消")
+        }
     }
 }
 
@@ -143,7 +168,7 @@ object Assistant {
     var config = JSONObject().put("url","https://api.openai.com/v1").put("model","gpt-4o-mini")
         .put("prompt","请用用户所用的语言回答。先给结论，再解释要点。")
         .put("mode","overlay").put("modes", JSONArray().put("overlay").put("app"))
-        .put("demo",true).put("history",true)
+        .put("demo",true).put("history",true).put("slowMode",false)
     private fun nativeValue(value: Any?): Any? = when (value) {
         is JSONArray -> (0 until value.length()).map { nativeValue(value.opt(it)) }
         is JSONObject -> value.keys().asSequence().associateWith { nativeValue(value.opt(it)) }
@@ -214,7 +239,7 @@ object Assistant {
     fun configure(data: Map<*, *>) {
         val old = config
         val next=JSONObject()
-        for(k in listOf("mode","url","prompt","model","demo","history")) next.put(k,data[k])
+        for(k in listOf("mode","url","prompt","model","demo","history","slowMode")) next.put(k,data[k])
         val requested = (data["modes"] as? List<*>)?.map { it.toString() }?.distinct()
             ?.filter { it in listOf("app", "overlay") }.orEmpty()
         val modes = if (requested.isEmpty()) listOf(data["mode"]?.toString() ?: "app") else requested
@@ -308,6 +333,11 @@ object Assistant {
                     val key=Secrets.open(sealedKey)
                     if(key.isNotEmpty())conn.setRequestProperty("Authorization","Bearer $key")
                     val body=JSONObject().put("model",params.getString("model")).put("messages",messages).put("stream",true)
+                    val lower=params.optString("model").lowercase()
+                    if(params.optBoolean("slowMode") && (lower.contains("deepseek-flash") || lower.contains("deepseek-v4-flash"))) {
+                        body.put("thinking", JSONObject().put("type", "enabled"))
+                        body.put("reasoning_effort", "max")
+                    }
                     conn.outputStream.use { it.write(body.toString().toByteArray()) }
                     val code=conn.responseCode
                     if(code !in 200..299){

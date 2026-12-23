@@ -12,11 +12,12 @@ struct Settings: Codable {
     var shareEnabled = true
     var font = 22
     var showPreview = false
+    var slowMode = false
 
     var fields: [String: Any] {
         ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
-         "font": font, "preview": showPreview, "hasKey": !Vault.key.isEmpty]
+         "font": font, "preview": showPreview, "slowMode": slowMode, "hasKey": !Vault.key.isEmpty]
     }
 
     init() {}
@@ -42,10 +43,11 @@ struct Settings: Codable {
         shareEnabled = data["share"] as? Bool ?? true
         font = min(30, max(16, data["font"] as? Int ?? 22))
         showPreview = data["preview"] as? Bool ?? false
+        slowMode = data["slowMode"] as? Bool ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
-        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode
     }
 
     init(from decoder: Decoder) throws {
@@ -60,6 +62,7 @@ struct Settings: Codable {
         shareEnabled = try values.decodeIfPresent(Bool.self, forKey: .shareEnabled) ?? true
         font = try values.decodeIfPresent(Int.self, forKey: .font) ?? 22
         showPreview = try values.decodeIfPresent(Bool.self, forKey: .showPreview) ?? false
+        slowMode = try values.decodeIfPresent(Bool.self, forKey: .slowMode) ?? false
     }
 
     func isEnabled(_ key: String) -> Bool { modes.contains(key) }

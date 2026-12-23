@@ -4,7 +4,7 @@
 
 一个支持流式回答的移动问答助手。阅读文章时用快捷指令提问，想接着聊就打开分享面板，切换应用后还可以试用画中画。
 
-**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.2/AutoGLM-XRR-0.1.2-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
+**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.3/AutoGLM-XRR-0.1.3-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
 
 > [!IMPORTANT]
 > iPhone 需要 iOS 26.0 或更高版本。下载的是 **未签名 ARM64 真机包**，普通 iPhone 需要自行签名才能安装。要使用分享问答，请同时签名两个扩展并配置共享 App Group。[查看签名清单](#安装与签名)
@@ -30,13 +30,13 @@ XRR 不会自动操控手机，也不会自行读取其他应用的屏幕。只�
 
 ## 安装与签名
 
-1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.2-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
+1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.3-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
 2. 在签名前核对下载摘要。Windows 可用下方命令，输出应与 `SHA256SUMS` 中的摘要相同。签名会改变文件内容，请在签名前比较。
 3. 在自己的签名环境里为主程序和扩展配置证书与描述文件。确保工具支持嵌套扩展，并保留 `PlugIns` 目录。只在自己的设备或可信的签名环境使用证书，勿将私钥上传到本仓库。
 4. 安装完成后先打开一次主应用，再配置快捷指令、分享菜单和实时活动。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.2-unsigned.ipa
+Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.3-unsigned.ipa
 ```
 
 | 包内路径 | 默认 Bundle ID | 用途 |
@@ -94,7 +94,7 @@ Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.2-unsigned.ipa
 
 **附带截图时**，新建另一条快捷指令，把系统「截屏」放在最前面，保留截图变量，再添加「请求输入」。给「询问 XRR」分别指定问题文本和截图变量。先在无敏感信息的页面测试。输入框出现前截屏，可以避免把键盘和提示框一起发送。只在确实需要图像时使用这条指令。
 
-每次通过「询问 XRR」提交的问题都单独开始。0.1.2 发布包使用 Xcode 26.6 构建。只在使用新版 SDK 编译且系统支持时，源码才启用 iOS 27 的 LongRunningIntent。若耗时较长的快捷指令中断，请改用分享面板或主应用。系统展示方式和是否需要确认由入口、设备锁定状态及系统策略决定。参考 [Apple 请求输入](https://support.apple.com/zh-cn/guide/shortcuts/apd68b5c9161/ios) 和 [轻点背面](https://support.apple.com/zh-cn/guide/iphone/iphaa57e7885/ios)。
+每次通过「询问 XRR」提交的问题都单独开始。0.1.3 发布包使用 Xcode 26.6 构建。只在使用新版 SDK 编译且系统支持时，源码才启用 iOS 27 的 LongRunningIntent。若耗时较长的快捷指令中断，请改用分享面板或主应用。系统展示方式和是否需要确认由入口、设备锁定状态及系统策略决定。参考 [Apple 请求输入](https://support.apple.com/zh-cn/guide/shortcuts/apd68b5c9161/ios) 和 [轻点背面](https://support.apple.com/zh-cn/guide/iphone/iphaa57e7885/ios)。
 
 ### 画中画阅读
 
@@ -164,6 +164,12 @@ Android 8.0 及以上可选「悬浮窗」或「应用内对话」。在首页�
 在设置页的 **任务模板** 卡片点「添加任务模板」，保存常用问题文字。回到首页，输入框右侧的书签按钮可以选择模板，发送前仍可修改。模板不会自动提交，也不会保存图片或密钥。
 
 <a href="Pictures/profiles-templates.png"><img src="Pictures/profiles-templates.png" width="250" alt="模型配置档和任务模板设置"></a>
+
+## 语音输入与高级参数
+
+首页输入框右侧的麦克风按钮支持一次性语音输入。点一下开始，说完后等待识别结果填入输入框，再手动点发送。再次点麦克风可取消。应用不会默认后台持续监听，也不会自动上传录音文件。iOS 首次使用需要麦克风和语音识别授权，Android 使用系统语音识别界面。
+
+设置中的 **慢工出细活模式** 会在模型名称包含 DeepSeek Flash 时附加最高推理参数。响应时间和费用可能增加。非对应模型不会强行添加这个参数。
 
 ## 历史记录
 
