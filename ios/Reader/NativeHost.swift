@@ -66,6 +66,15 @@ enum NativeHost {
                     case "pause": chat.pause(chat.frozen == nil); Reader.shared.refresh(); result(state())
                     case "reset": chat.reset(); result(state())
                     case "clear": chat.reset(); Vault.clearHistory(); result(nil)
+                    case "clearAllData":
+                        chat.reset()
+                        Vault.clearHistory()
+                        Vault.profiles = []
+                        Vault.templates = []
+                        Vault.clearDebugLog()
+                        try Vault.setKey("")
+                        Vault.defaults.removeObject(forKey: "settings")
+                        result(nil)
                     case "getLogs": result(Vault.debugLog)
                     case "clearLogs": Vault.clearDebugLog(); result(nil)
                     case "testConnection":

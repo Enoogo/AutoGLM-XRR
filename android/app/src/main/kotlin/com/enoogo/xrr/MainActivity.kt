@@ -58,6 +58,7 @@ class MainActivity : FlutterActivity() {
                     "stop" -> { Assistant.stop(); result.success(Assistant.state()) }
                     "reset" -> { Assistant.reset(); result.success(Assistant.state()) }
                     "clear" -> { Assistant.clear(); result.success(null) }
+                    "clearAllData" -> { Assistant.clearAllData(); result.success(null) }
                     "getLogs" -> result.success(Assistant.logs())
                     "clearLogs" -> { Assistant.clearLogs(); result.success(null) }
                     "testConnection" -> Assistant.testConnection { message -> result.success(message) }
@@ -332,6 +333,18 @@ object Assistant {
     }
     fun reset() { stop();past.clear();item=JSONObject();freeze=null;notifyViews() }
     fun clear() { reset();prefs.edit().remove("turns").apply() }
+    fun clearAllData() {
+        reset()
+        prefs.edit().clear().apply()
+        config = JSONObject().put("url","https://api.openai.com/v1").put("model","gpt-4o-mini")
+            .put("prompt","请用用户所用的语言回答。先给结论，再解释要点。").put("mode","overlay")
+            .put("modes",JSONArray().put("overlay").put("app")).put("demo",true).put("history",true)
+            .put("slowMode",false).put("concealOverlay",false).put("continuousListening",false)
+            .put("wakeWords","你好小智").put("historyLimit",40).put("contextTurns",4)
+            .put("voiceAutoSend",false).put("maxTokens",JSONObject.NULL)
+            .put("temperature",JSONObject.NULL).put("topP",JSONObject.NULL)
+        notifyViews()
+    }
     private fun finish(work:Work, phase:String, message:String="") {
         if(work !== task)return
         task=null

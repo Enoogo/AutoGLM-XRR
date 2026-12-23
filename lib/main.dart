@@ -368,7 +368,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (changes != null && mounted && await action('save', changes)) {
+    if (changes == null && mounted) {
+      await refresh();
+    } else if (changes != null && mounted && await action('save', changes)) {
       toast('设置已保存');
     }
   }
@@ -1448,6 +1450,32 @@ class _PreferencesState extends State<Preferences> {
     if (ok == true) await bridge.invokeMethod('clearLogs');
   }
 
+  Future<void> clearAllData() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清除本机全部数据？'),
+        content: const Text(
+          '这会移除 API 密钥、问答历史、模型配置档、任务模板和调试日志，并恢复默认设置。此操作无法撤销。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('清除全部'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await bridge.invokeMethod('clearAllData');
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
   Future<void> testConnection() async {
     if (testing) return;
     if (!form.currentState!.validate()) return;
@@ -1874,8 +1902,14 @@ class _PreferencesState extends State<Preferences> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    '每次追问最多附带前四轮文字。更换模型、提示词或密钥后会结束当前会话。请只连接可信服务。',
+                    '每次追问会附带上方设置的上下文轮数。更换模型、提示词或密钥后会结束当前会话。请只连接可信服务。',
                     style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: clearAllData,
+                    icon: const Icon(Icons.delete_forever_outlined),
+                    label: const Text('清除本机全部数据'),
                   ),
                   section('调试日志'),
                   const Text(
