@@ -45,7 +45,7 @@ jobs:
         with:
           flutter-version: '3.50.4'
           channel: stable
-          cache: true
+          cache: false
       - run: flutter pub get --enforce-lockfile
       - name: Build unsigned device app
         run: |
@@ -75,7 +75,7 @@ jobs:
         with:
           flutter-version: '3.50.4'
           channel: stable
-          cache: true
+          cache: false
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
@@ -94,7 +94,7 @@ jobs:
         with:
           flutter-version: '3.50.4'
           channel: stable
-          cache: true
+          cache: false
       - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --debug --target-platform android-arm64,android-x64 --no-pub
       - uses: actions/upload-artifact@v4
@@ -119,3 +119,4 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           gh release create "$GITHUB_REF_NAME" *.ipa SHA256SUMS --verify-tag --title "AutoGLM XRR $GITHUB_REF_NAME · 未签名 IPA" --notes-file RELEASE.md
+
