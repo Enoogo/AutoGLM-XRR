@@ -1328,6 +1328,61 @@ class _PreferencesState extends State<Preferences> {
     });
   }
 
+  Future<void> importSettings() async {
+    final controller = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('恢复设置快照'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 8,
+          maxLines: 14,
+          decoration: const InputDecoration(
+            hintText: '把之前导出的 JSON 粘贴到这里',
+            alignLabelWithHint: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('填入'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || raw == null || raw.isEmpty) return;
+    try {
+      final imported = fields(jsonDecode(raw));
+      if (!validEndpoint(imported['url']?.toString() ?? '') ||
+          imported['model']?.toString().trim().isEmpty != false) {
+        throw const FormatException('缺少有效的地址或模型名称');
+      }
+      url.text = imported['url'].toString();
+      model.text = imported['model'].toString();
+      instruction.text = imported['prompt']?.toString() ?? instruction.text;
+      maxTokens.text = imported['maxTokens']?.toString() ?? '';
+      temperature.text = imported['temperature']?.toString() ?? '';
+      topP.text = imported['topP']?.toString() ?? '';
+      wakeWords.text = imported['wakeWords']?.toString() ?? wakeWords.text;
+      imported.remove('key');
+      imported.remove('hasKey');
+      config.addAll(imported);
+      setState(() {});
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('设置已填入，请检查后点击保存')));
+    } catch (error) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('无法恢复设置：$error')));
+    }
+  }
+
   Future<void> clearLogs() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -1780,10 +1835,24 @@ class _PreferencesState extends State<Preferences> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: exportSettings,
-                    icon: const Icon(Icons.settings_backup_restore_outlined),
-                    label: const Text('导出设置（已隐藏密钥）'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: exportSettings,
+                          icon: const Icon(Icons.ios_share_outlined),
+                          label: const Text('导出设置'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: importSettings,
+                          icon: const Icon(Icons.content_paste_go_outlined),
+                          label: const Text('恢复设置'),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 22),
                   FilledButton(onPressed: save, child: const Text('保存设置')),
