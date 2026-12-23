@@ -60,6 +60,7 @@ class MainActivity : FlutterActivity() {
                     "clear" -> { Assistant.clear(); result.success(null) }
                     "getLogs" -> result.success(Assistant.logs())
                     "clearLogs" -> { Assistant.clearLogs(); result.success(null) }
+                    "testConnection" -> Assistant.testConnection { message -> result.success(message) }
                     "saveProfile" -> { Assistant.saveList("profiles", data); result.success(Assistant.snapshot()) }
                     "deleteProfile" -> { Assistant.deleteList("profiles", data["id"]?.toString()); result.success(Assistant.snapshot()) }
                     "saveTemplate" -> { Assistant.saveList("templates", data); result.success(Assistant.snapshot()) }
@@ -191,6 +192,32 @@ object Assistant {
     }
     fun logs(): String = prefs.getString("logs", "") ?: ""
     fun clearLogs() { prefs.edit().remove("logs").apply() }
+    fun testConnection(callback: (String) -> Unit) {
+        if (config.optBoolean("demo", true)) { callback("当前为离线演示，没有发送网络请求。"); return }
+        val params = config
+        val secret = prefs.getString("secret", "").orEmpty()
+        pool.execute {
+            val message = try {
+                val base = params.getString("url").trimEnd('/')
+                val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+                val connection = URL(endpoint).openConnection() as HttpsURLConnection
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 20_000; connection.readTimeout = 30_000
+                connection.doOutput = true; connection.requestMethod = "POST"
+                connection.setRequestProperty("Content-Type", "application/json")
+                val key = Secrets.open(secret)
+                if (key.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $key")
+                val body = JSONObject().put("model", params.getString("model"))
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "Hi")))
+                    .put("stream", false)
+                connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                val code = connection.responseCode
+                connection.disconnect()
+                if (code in 200..299) "连接成功（HTTP $code）" else "服务返回 HTTP $code"
+            } catch (_: Exception) { "连接失败，请检查地址、模型、密钥和网络。" }
+            main.post { callback(message) }
+        }
+    }
     private fun storedList(key: String): List<Map<String, Any?>> {
         val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
         return (0 until array.length()).mapNotNull { index ->

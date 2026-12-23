@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import ActivityKit
 import AppIntents
+import Foundation
 
 @MainActor
 enum NativeHost {
@@ -67,6 +68,14 @@ enum NativeHost {
                     case "clear": chat.reset(); Vault.clearHistory(); result(nil)
                     case "getLogs": result(Vault.debugLog)
                     case "clearLogs": Vault.clearDebugLog(); result(nil)
+                    case "testConnection":
+                        if Vault.settings.demo { result("当前为离线演示，没有发送网络请求。") }
+                        else {
+                            let request = try ResponseReader.request(settings: Vault.settings, question: "Hi", image: nil, context: [], credential: Vault.key)
+                            let (_, response) = try await URLSession.shared.data(for: request)
+                            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                            result(code >= 200 && code < 300 ? "连接成功（HTTP \(code)）" : "服务返回 HTTP \(code)")
+                        }
                     case "saveProfile":
                         var profile = data
                         profile["id"] = profile["id"] as? String ?? UUID().uuidString

@@ -958,6 +958,7 @@ class _PreferencesState extends State<Preferences> {
   late List<Data> templates = widget.templates.map(fields).toList();
   bool clearKey = false;
   bool hidden = true;
+  bool testing = false;
   PanelMode get mode => selected(config, widget.ios);
   List<String> get activeModes => configuredModes(config, widget.ios);
 
@@ -1177,6 +1178,27 @@ class _PreferencesState extends State<Preferences> {
     if (ok == true) await bridge.invokeMethod('clearLogs');
   }
 
+  Future<void> testConnection() async {
+    if (testing) return;
+    if (!form.currentState!.validate()) return;
+    setState(() => testing = true);
+    try {
+      final message = await bridge.invokeMethod('testConnection');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message?.toString() ?? '测试结束')));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('连接测试失败：$error')));
+      }
+    } finally {
+      if (mounted) setState(() => testing = false);
+    }
+  }
+
   Widget option(String key, String title, String detail) =>
       SwitchListTile.adaptive(
         title: Text(
@@ -1389,6 +1411,12 @@ class _PreferencesState extends State<Preferences> {
                         onPressed: () => setState(() => hidden = !hidden),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: testing ? null : testConnection,
+                    icon: const Icon(Icons.network_check_outlined),
+                    label: Text(testing ? '测试中…' : '测试连接'),
                   ),
                   if (config['hasKey'] == true)
                     CheckboxListTile(
