@@ -26,7 +26,7 @@ enum ResponseReader {
         guard let url = URL(string: settings.baseURL + end), url.scheme == "https" else { throw Problem("API 地址无效。") }
         var rows = [[String: Any]]()
         if !settings.prompt.isEmpty { rows.append(["role":"system", "content":settings.prompt]) }
-        for turn in context.suffix(4) {
+        for turn in context.suffix(settings.contextTurns) {
             rows.append(["role":"user","content":turn.question])
             rows.append(["role":"assistant","content":String(turn.answer.prefix(6000))])
         }
@@ -101,7 +101,7 @@ final class Conversation: ObservableObject {
         value.error = error
         if status == "done" {
             context.append(value)
-            context = Array(context.suffix(4))
+            context = Array(context.suffix(Vault.settings.contextTurns))
         } else { frozen = nil }
         turn = value
         Vault.keep(value)

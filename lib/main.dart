@@ -1025,6 +1025,9 @@ class _PreferencesState extends State<Preferences> {
   late final historyLimit = TextEditingController(
     text: (config['historyLimit'] ?? 40).toString(),
   );
+  late final contextTurns = TextEditingController(
+    text: (config['contextTurns'] ?? 4).toString(),
+  );
   late final wakeWords = TextEditingController(
     text: config['wakeWords'] ?? '你好小智',
   );
@@ -1068,6 +1071,7 @@ class _PreferencesState extends State<Preferences> {
     temperature.dispose();
     topP.dispose();
     historyLimit.dispose();
+    contextTurns.dispose();
     wakeWords.dispose();
     keyField.dispose();
     super.dispose();
@@ -1079,6 +1083,7 @@ class _PreferencesState extends State<Preferences> {
     final parsedTemperature = double.tryParse(temperature.text.trim());
     final parsedTopP = double.tryParse(topP.text.trim());
     final parsedHistoryLimit = int.tryParse(historyLimit.text.trim());
+    final parsedContextTurns = int.tryParse(contextTurns.text.trim());
     if (maxTokens.text.trim().isNotEmpty &&
         (parsedMaxTokens == null ||
             parsedMaxTokens < 1 ||
@@ -1107,6 +1112,13 @@ class _PreferencesState extends State<Preferences> {
         parsedHistoryLimit > 200) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('历史记录数量应为 1 到 200')));
+      return;
+    }
+    if (parsedContextTurns == null ||
+        parsedContextTurns < 0 ||
+        parsedContextTurns > 8) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('追问上下文轮数应为 0 到 8')));
       return;
     }
     final erases = widget.data['history'] == true && config['history'] == false;
@@ -1148,6 +1160,7 @@ class _PreferencesState extends State<Preferences> {
       'temperature': parsedTemperature,
       'topP': parsedTopP,
       'historyLimit': parsedHistoryLimit,
+      'contextTurns': parsedContextTurns,
       'wakeWords': wakeWords.text.trim(),
       'key': keyField.text.trim(),
       'clearKey': clearKey,
@@ -1345,6 +1358,7 @@ class _PreferencesState extends State<Preferences> {
       'temperature': temperature.text.trim(),
       'topP': topP.text.trim(),
       'historyLimit': historyLimit.text.trim(),
+      'contextTurns': contextTurns.text.trim(),
       'wakeWords': wakeWords.text.trim(),
       'key': '<已隐藏>',
       'hasKey': config['hasKey'] == true,
@@ -1398,6 +1412,8 @@ class _PreferencesState extends State<Preferences> {
       topP.text = imported['topP']?.toString() ?? '';
       historyLimit.text =
           imported['historyLimit']?.toString() ?? historyLimit.text;
+      contextTurns.text =
+          imported['contextTurns']?.toString() ?? contextTurns.text;
       wakeWords.text = imported['wakeWords']?.toString() ?? wakeWords.text;
       imported.remove('key');
       imported.remove('hasKey');
@@ -1845,6 +1861,15 @@ class _PreferencesState extends State<Preferences> {
                     decoration: const InputDecoration(
                       labelText: '最多保留的问答数量',
                       helperText: '范围 1 到 200，减少数量可以降低本机存储和隐私暴露。',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: contextTurns,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '追问携带的上下文轮数',
+                      helperText: '范围 0 到 8。设为 0 可让每次追问都从当前问题开始。',
                     ),
                   ),
                   const SizedBox(height: 10),

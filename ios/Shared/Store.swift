@@ -20,11 +20,12 @@ struct Settings: Codable {
     var topP: Double?
     var historyLimit = 40
     var voiceAutoSend = false
+    var contextTurns = 4
 
     var fields: [String: Any] {
         var value: [String: Any] = ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
-         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "historyLimit": historyLimit, "voiceAutoSend": voiceAutoSend, "hasKey": !Vault.key.isEmpty]
+         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "historyLimit": historyLimit, "voiceAutoSend": voiceAutoSend, "contextTurns": contextTurns, "hasKey": !Vault.key.isEmpty]
         if let maxTokens { value["maxTokens"] = maxTokens }
         if let temperature { value["temperature"] = temperature }
         if let topP { value["topP"] = topP }
@@ -62,6 +63,7 @@ struct Settings: Codable {
         topP = Self.double(data["topP"])
         historyLimit = min(200, max(1, Self.integer(data["historyLimit"]) ?? 40))
         voiceAutoSend = data["voiceAutoSend"] as? Bool ?? false
+        contextTurns = min(8, max(0, Self.integer(data["contextTurns"]) ?? 4))
     }
 
     private static func integer(_ value: Any?) -> Int? {
@@ -79,7 +81,7 @@ struct Settings: Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP, historyLimit, voiceAutoSend
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP, historyLimit, voiceAutoSend, contextTurns
     }
 
     init(from decoder: Decoder) throws {
@@ -102,6 +104,7 @@ struct Settings: Codable {
         topP = try values.decodeIfPresent(Double.self, forKey: .topP)
         historyLimit = min(200, max(1, try values.decodeIfPresent(Int.self, forKey: .historyLimit) ?? 40))
         voiceAutoSend = try values.decodeIfPresent(Bool.self, forKey: .voiceAutoSend) ?? false
+        contextTurns = min(8, max(0, try values.decodeIfPresent(Int.self, forKey: .contextTurns) ?? 4))
     }
 
     func isEnabled(_ key: String) -> Bool { modes.contains(key) }

@@ -177,7 +177,7 @@ object Assistant {
         .put("mode","overlay").put("modes", JSONArray().put("overlay").put("app"))
         .put("demo",true).put("history",true).put("slowMode",false).put("concealOverlay",false)
         .put("maxTokens", JSONObject.NULL).put("temperature", JSONObject.NULL).put("topP", JSONObject.NULL)
-        .put("continuousListening",false).put("wakeWords","你好小智").put("historyLimit",40).put("voiceAutoSend",false)
+        .put("continuousListening",false).put("wakeWords","你好小智").put("historyLimit",40).put("contextTurns",4).put("voiceAutoSend",false)
     private fun nativeValue(value: Any?): Any? = when (value) {
         is JSONArray -> (0 until value.length()).map { nativeValue(value.opt(it)) }
         is JSONObject -> value.keys().asSequence().associateWith { nativeValue(value.opt(it)) }
@@ -302,7 +302,7 @@ object Assistant {
     fun configure(data: Map<*, *>) {
         val old = config
         val next=JSONObject()
-        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP","historyLimit","voiceAutoSend")) next.put(k,data[k])
+        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP","historyLimit","contextTurns","voiceAutoSend")) next.put(k,data[k])
         val requested = (data["modes"] as? List<*>)?.map { it.toString() }?.distinct()
             ?.filter { it in listOf("app", "overlay") }.orEmpty()
         val modes = if (requested.isEmpty()) listOf(data["mode"]?.toString() ?: "app") else requested
@@ -318,6 +318,8 @@ object Assistant {
         config=next
         edit.apply()
         trimArchive()
+        val contextLimit = next.optInt("contextTurns", 4).coerceIn(0, 8)
+        while (past.size > contextLimit) past.removeAt(0)
         if(change||listOf("model","demo","prompt").any{old.opt(it)!=next.opt(it)})reset()
     }
     fun pause() { freeze=if(paused)null else answer;notifyViews() }
@@ -336,7 +338,8 @@ object Assistant {
         item.put("status",phase).put("error",message)
         if(phase=="done"){
             past.add(question to item.optString("answer").take(6000))
-            if(past.size>4)past.removeAt(0)
+            val limit=config.optInt("contextTurns",4).coerceIn(0,8)
+            while(past.size>limit)past.removeAt(0)
         } else freeze=null
         if(config.optBoolean("history",true)&&item.optString("answer").isNotEmpty()){
             val entries=archive()

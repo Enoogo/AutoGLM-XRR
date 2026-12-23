@@ -22,7 +22,7 @@ with zipfile.ZipFile(ipa) as archive:
         base = root + ("PlugIns/" + ext + ".appex/" if ext else "")
         data = plistlib.loads(archive.read(base + "Info.plist"))
         assert data["CFBundleIdentifier"] == "com.enoogo.xrr" + ("." + ext if ext else "")
-        assert data["CFBundleShortVersionString"] == "0.1.14" and data["CFBundleVersion"] == "15"
+        assert data["CFBundleShortVersionString"] == "0.1.15" and data["CFBundleVersion"] == "16"
         binary = archive.read(base + data["CFBundleExecutable"])
         assert binary[:4] == b"\xcf\xfa\xed\xfe" and binary[4:8] == b"\x0c\x00\x00\x01", "Expected arm64"
         assert data["XRRAppGroup"] == "group.com.enoogo.xrr"
