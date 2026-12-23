@@ -949,6 +949,9 @@ class _PreferencesState extends State<Preferences> {
   late final url = TextEditingController(text: config['url']);
   late final model = TextEditingController(text: config['model']);
   late final instruction = TextEditingController(text: config['prompt']);
+  late final wakeWords = TextEditingController(
+    text: config['wakeWords'] ?? '你好小智',
+  );
   final keyField = TextEditingController();
   final form = GlobalKey<FormState>();
   late List<Data> profiles = widget.profiles.map(fields).toList();
@@ -984,6 +987,7 @@ class _PreferencesState extends State<Preferences> {
     url.dispose();
     model.dispose();
     instruction.dispose();
+    wakeWords.dispose();
     keyField.dispose();
     super.dispose();
   }
@@ -1025,6 +1029,7 @@ class _PreferencesState extends State<Preferences> {
       'url': url.text.trim(),
       'model': model.text.trim(),
       'prompt': instruction.text.trim(),
+      'wakeWords': wakeWords.text.trim(),
       'key': keyField.text.trim(),
       'clearKey': clearKey,
     });
@@ -1305,6 +1310,21 @@ class _PreferencesState extends State<Preferences> {
                     '慢工出细活模式',
                     '对支持的 DeepSeek Flash 模型请求更高推理档，响应可能更慢。',
                   ),
+                  if (!widget.ios) ...[
+                    option(
+                      'continuousListening',
+                      '后台持续监听',
+                      '开启前台麦克风服务，检测唤醒词后把后续语音当作新问题。会增加耗电。',
+                    ),
+                    if (config['continuousListening'] == true)
+                      TextFormField(
+                        controller: wakeWords,
+                        decoration: const InputDecoration(
+                          labelText: '唤醒词',
+                          helperText: '多个唤醒词用英文逗号分隔，例如：你好小智,小助手',
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: url,

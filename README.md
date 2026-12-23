@@ -4,7 +4,7 @@
 
 一个支持流式回答的移动问答助手。阅读文章时用快捷指令提问，想接着聊就打开分享面板，切换应用后还可以试用画中画。
 
-**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.4/AutoGLM-XRR-0.1.4-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
+**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.5/AutoGLM-XRR-0.1.5-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
 
 > [!IMPORTANT]
 > iPhone 需要 iOS 26.0 或更高版本。下载的是 **未签名 ARM64 真机包**，普通 iPhone 需要自行签名才能安装。要使用分享问答，请同时签名两个扩展并配置共享 App Group。[查看签名清单](#安装与签名)
@@ -30,13 +30,13 @@ XRR 不会自动操控手机，也不会自行读取其他应用的屏幕。只�
 
 ## 安装与签名
 
-1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.4-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
+1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.5-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
 2. 在签名前核对下载摘要。Windows 可用下方命令，输出应与 `SHA256SUMS` 中的摘要相同。签名会改变文件内容，请在签名前比较。
 3. 在自己的签名环境里为主程序和扩展配置证书与描述文件。确保工具支持嵌套扩展，并保留 `PlugIns` 目录。只在自己的设备或可信的签名环境使用证书，勿将私钥上传到本仓库。
 4. 安装完成后先打开一次主应用，再配置快捷指令、分享菜单和实时活动。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.4-unsigned.ipa
+Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.5-unsigned.ipa
 ```
 
 | 包内路径 | 默认 Bundle ID | 用途 |

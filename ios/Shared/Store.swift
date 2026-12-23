@@ -13,11 +13,13 @@ struct Settings: Codable {
     var font = 22
     var showPreview = false
     var slowMode = false
+    var continuousListening = false
+    var wakeWords = "你好小智"
 
     var fields: [String: Any] {
         ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
-         "font": font, "preview": showPreview, "slowMode": slowMode, "hasKey": !Vault.key.isEmpty]
+         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "hasKey": !Vault.key.isEmpty]
     }
 
     init() {}
@@ -44,10 +46,12 @@ struct Settings: Codable {
         font = min(30, max(16, data["font"] as? Int ?? 22))
         showPreview = data["preview"] as? Bool ?? false
         slowMode = data["slowMode"] as? Bool ?? false
+        continuousListening = data["continuousListening"] as? Bool ?? false
+        wakeWords = data["wakeWords"] as? String ?? "你好小智"
     }
 
     private enum CodingKeys: String, CodingKey {
-        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords
     }
 
     init(from decoder: Decoder) throws {
@@ -63,6 +67,8 @@ struct Settings: Codable {
         font = try values.decodeIfPresent(Int.self, forKey: .font) ?? 22
         showPreview = try values.decodeIfPresent(Bool.self, forKey: .showPreview) ?? false
         slowMode = try values.decodeIfPresent(Bool.self, forKey: .slowMode) ?? false
+        continuousListening = try values.decodeIfPresent(Bool.self, forKey: .continuousListening) ?? false
+        wakeWords = try values.decodeIfPresent(String.self, forKey: .wakeWords) ?? "你好小智"
     }
 
     func isEnabled(_ key: String) -> Bool { modes.contains(key) }
