@@ -54,6 +54,8 @@ class MainActivity : FlutterActivity() {
                     "stop" -> { Assistant.stop(); result.success(Assistant.state()) }
                     "reset" -> { Assistant.reset(); result.success(Assistant.state()) }
                     "clear" -> { Assistant.clear(); result.success(null) }
+                    "getLogs" -> result.success(Assistant.logs())
+                    "clearLogs" -> { Assistant.clearLogs(); result.success(null) }
                     "saveProfile" -> { Assistant.saveList("profiles", data); result.success(Assistant.snapshot()) }
                     "deleteProfile" -> { Assistant.deleteList("profiles", data["id"]?.toString()); result.success(Assistant.snapshot()) }
                     "saveTemplate" -> { Assistant.saveList("templates", data); result.success(Assistant.snapshot()) }
@@ -177,6 +179,13 @@ object Assistant {
     }
     private fun JSONObject.fields() = keys().asSequence().associateWith { nativeValue(opt(it)) }
     private fun archive() = JSONArray(prefs.getString("turns","[]") ?: "[]")
+    fun log(message: String) {
+        val line = "[${System.currentTimeMillis()}] ${message.take(500)}\n"
+        val old = prefs.getString("logs", "") ?: ""
+        prefs.edit().putString("logs", (old + line).takeLast(100_000)).apply()
+    }
+    fun logs(): String = prefs.getString("logs", "") ?: ""
+    fun clearLogs() { prefs.edit().remove("logs").apply() }
     private fun storedList(key: String): List<Map<String, Any?>> {
         val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
         return (0 until array.length()).mapNotNull { index ->
@@ -262,6 +271,7 @@ object Assistant {
         work.cancelled=true
         pool.execute { work.connection?.disconnect() }
         finish(work,"stopped")
+        log("stopped request ${work.hashCode()}")
     }
     fun reset() { stop();past.clear();item=JSONObject();freeze=null;notifyViews() }
     fun clear() { reset();prefs.edit().remove("turns").apply() }
@@ -298,6 +308,7 @@ object Assistant {
         row("user",q)
         item=JSONObject().put("question",q).put("answer","").put("time",System.currentTimeMillis())
             .put("id",UUID.randomUUID().toString()).put("status","streaming")
+        log("started request model=${params.optString("model")} demo=${params.optBoolean("demo")}")
         notifyViews()
         pool.execute {
             val text=StringBuilder()

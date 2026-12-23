@@ -1140,6 +1140,38 @@ class _PreferencesState extends State<Preferences> {
     }
   }
 
+  Future<void> exportLogs() async {
+    final text = (await bridge.invokeMethod('getLogs'))?.toString() ?? '';
+    if (!mounted) return;
+    if (text.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('还没有调试日志。')));
+      return;
+    }
+    await bridge.invokeMethod('shareText', {'text': text});
+  }
+
+  Future<void> clearLogs() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清空调试日志？'),
+        content: const Text('日志可能包含问题文字和服务错误，但不会保存 API 密钥。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await bridge.invokeMethod('clearLogs');
+  }
+
   Widget option(String key, String title, String detail) =>
       SwitchListTile.adaptive(
         title: Text(
@@ -1287,6 +1319,27 @@ class _PreferencesState extends State<Preferences> {
                         ? null
                         : '请使用不含账号、参数或密钥的 HTTPS 地址',
                   ),
+                  Row(
+                    children: [
+                      const Text(
+                        '提示词预设',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => setState(
+                          () => instruction.text = '请用用户所用的语言回答。先给结论，再分点解释。',
+                        ),
+                        child: const Text('中文默认'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(
+                          () => instruction.text = 'Answer in the user language. Give the conclusion first, then explain the key points.',
+                        ),
+                        child: const Text('English'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 17),
                   TextFormField(
                     controller: model,
@@ -1413,6 +1466,30 @@ class _PreferencesState extends State<Preferences> {
                   const Text(
                     '每次追问最多附带前四轮文字。更换模型、提示词或密钥后会结束当前会话。请只连接可信服务。',
                     style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  section('调试日志'),
+                  const Text(
+                    '日志只用于排查连接和界面问题。分享前请检查问题内容和设备信息。',
+                    style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: exportLogs,
+                          icon: const Icon(Icons.ios_share_outlined),
+                          label: const Text('导出日志'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: clearLogs,
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('清空日志'),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 22),
                   FilledButton(onPressed: save, child: const Text('保存设置')),

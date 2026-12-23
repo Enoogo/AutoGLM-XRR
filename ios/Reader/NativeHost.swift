@@ -65,6 +65,8 @@ enum NativeHost {
                     case "pause": chat.pause(chat.frozen == nil); Reader.shared.refresh(); result(state())
                     case "reset": chat.reset(); result(state())
                     case "clear": chat.reset(); Vault.clearHistory(); result(nil)
+                    case "getLogs": result(Vault.debugLog)
+                    case "clearLogs": Vault.clearDebugLog(); result(nil)
                     case "saveProfile":
                         var profile = data
                         profile["id"] = profile["id"] as? String ?? UUID().uuidString

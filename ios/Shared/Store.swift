@@ -126,6 +126,19 @@ enum Vault {
         set { saveList("taskTemplates", newValue) }
     }
 
+    static func appendLog(_ message: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let line = "[\(stamp)] \(message.prefix(500))"
+        var text = defaults.string(forKey: "debugLog") ?? ""
+        text.append(line + "\n")
+        if text.utf8.count > 120_000 { text = String(text.suffix(100_000)) }
+        defaults.set(text, forKey: "debugLog")
+    }
+
+    static var debugLog: String { defaults.string(forKey: "debugLog") ?? "" }
+
+    static func clearDebugLog() { defaults.removeObject(forKey: "debugLog") }
+
     private static var query: [String: Any] {
         var value: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

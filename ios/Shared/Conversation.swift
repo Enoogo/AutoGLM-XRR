@@ -88,6 +88,7 @@ final class Conversation: ObservableObject {
         guard busy, let id = turn?.id else { return }
         worker?.cancel()
         finish(id, status: "stopped")
+        Vault.appendLog("stopped request \(id)")
     }
     private func finish(_ id: String, status: String, error: String = "") {
         guard var value = turn, value.id == id, busy else { return }
@@ -101,6 +102,7 @@ final class Conversation: ObservableObject {
         } else { frozen = nil }
         turn = value
         Vault.keep(value)
+        Vault.appendLog("\(status) request \(id) chars=\(value.answer.count)")
         if Vault.owner == id { Vault.owner = "" }
         worker = nil
         changed?()
@@ -118,6 +120,7 @@ final class Conversation: ObservableObject {
         frozen = nil
         Vault.owner = id
         turn = value
+        Vault.appendLog("started request \(id) demo=\(options.demo) model=\(options.model)")
         let options = Vault.settings
         let credential = options.demo ? "" : Vault.key
         let prior = context
@@ -173,6 +176,7 @@ final class Conversation: ObservableObject {
                 else {
                     self.finish(id, status: "failed", error: (error as? Problem)?.message ??
                         (error is URLError ? "网络中断或超时，请检查连接后重试。" : "无法读取返回数据，请检查接口是否兼容 Chat Completions。"))
+                    Vault.appendLog("failed request \(id)")
                 }
             }
         }
