@@ -190,3 +190,11 @@ flutter build ios --release --no-codesign
 
 [报告问题](https://github.com/Enoogo/AutoGLM-XRR/issues)时请附设备型号、系统版本、交互模式、问题复现步骤和已脱敏的错误信息。
 
+
+## ⭐ Star History
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Enoogo/star-history/data/data/AutoGLM-XRR/star-history-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Enoogo/star-history/data/data/AutoGLM-XRR/star-history.svg" />
+  <img alt="Star History Chart" src="https://raw.githubusercontent.com/Enoogo/star-history/data/data/AutoGLM-XRR/star-history.svg" />
+</picture>
