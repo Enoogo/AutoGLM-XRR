@@ -47,6 +47,7 @@ void main() {
       'model': 'gpt-4o-mini',
       'url': 'https://api.openai.com/v1',
       'mode': 'card',
+      'modes': ['card', 'reader', 'share', 'island', 'app'],
       'prompt': '请用用户所用的语言回答。先给结论，再解释要点。',
       'demo': true,
       'history': true,
@@ -162,7 +163,7 @@ void main() {
     await tap('设置');
     await snap('share');
     await draw();
-    await tester.tap(find.byTooltip('使用方法'));
+    await tester.tap(find.text('多模式入口'));
     await tester.pumpAndSettle();
     await snap('share-guide');
     config['mode'] = 'overlay';
@@ -171,3 +172,4 @@ void main() {
     await snap('android');
   });
 }
+

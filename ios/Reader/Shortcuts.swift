@@ -11,6 +11,9 @@ struct AskXRR: LiveActivityIntent {
     @Parameter(title: "附带图片", supportedContentTypes: [.image]) var picture: IntentFile?
 
     @MainActor private func submit(progress: Progress? = nil) async throws -> Exchange {
+        guard Vault.settings.isEnabled("card") else {
+            throw Problem("快捷卡片模式未启用，请先在 XRR 设置中开启。")
+        }
         #if canImport(Flutter)
         NativeHost.install()
         #endif

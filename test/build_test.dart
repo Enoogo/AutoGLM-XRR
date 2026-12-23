@@ -83,6 +83,18 @@ void main() {
     expect(available(false).map((m) => m.key), ['overlay', 'app']);
     expect(selected({'mode': 'reader'}, false).key, 'app');
   });
+  test('Multiple interaction modes remain enabled together', () {
+    final config = <String, dynamic>{
+      'mode': 'reader',
+      'modes': ['reader', 'island', 'share', 'app'],
+    };
+    expect(configuredModes(config, true), ['reader', 'island', 'share', 'app']);
+    expect(modeEnabled(config, true, 'reader'), isTrue);
+    expect(modeEnabled(config, true, 'island'), isTrue);
+    expect(modeEnabled(config, true, 'share'), isTrue);
+    expect(selected(config, true).key, 'reader');
+    expect(configuredModes({'mode': 'overlay'}, true), ['app']);
+  });
   testWidgets('Saves choice and exposes the floating reader control', (
     tester,
   ) async {

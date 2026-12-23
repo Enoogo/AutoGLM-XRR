@@ -41,7 +41,7 @@ class MainActivity : FlutterActivity() {
                     "snapshot" -> result.success(Assistant.snapshot())
                     "save" -> {
                         Assistant.configure(data)
-                        if (Assistant.config.optString("mode") != "overlay") stopService(Intent(this, Overlay::class.java))
+                        if (!Assistant.isEnabled("overlay")) stopService(Intent(this, Overlay::class.java))
                         result.success(null)
                     }
                     "send" -> {
@@ -53,6 +53,10 @@ class MainActivity : FlutterActivity() {
                     "reset" -> { Assistant.reset(); result.success(Assistant.state()) }
                     "clear" -> { Assistant.clear(); result.success(null) }
                     "floating" -> {
+                        if (!Assistant.isEnabled("overlay")) {
+                            result.error("mode", "悬浮窗模式未启用，请先在设置中开启。", null)
+                            return@setMethodCallHandler
+                        }
                         val overlay = Intent(this, Overlay::class.java)
                         if (Assistant.floating) {
                             stopService(overlay)
@@ -126,8 +130,15 @@ object Assistant {
     }
     var config = JSONObject().put("url","https://api.openai.com/v1").put("model","gpt-4o-mini")
         .put("prompt","请用用户所用的语言回答。先给结论，再解释要点。")
-        .put("mode","overlay").put("demo",true).put("history",true)
-    private fun JSONObject.fields() = keys().asSequence().associateWith { get(it) }
+        .put("mode","overlay").put("modes", JSONArray().put("overlay").put("app"))
+        .put("demo",true).put("history",true)
+    private fun nativeValue(value: Any?): Any? = when (value) {
+        is JSONArray -> (0 until value.length()).map { nativeValue(value.opt(it)) }
+        is JSONObject -> value.keys().asSequence().associateWith { nativeValue(value.opt(it)) }
+        JSONObject.NULL -> null
+        else -> value
+    }
+    private fun JSONObject.fields() = keys().asSequence().associateWith { nativeValue(opt(it)) }
     private fun archive() = JSONArray(prefs.getString("turns","[]") ?: "[]")
     val busy get() = task != null
     val paused get() = freeze != null
@@ -148,6 +159,11 @@ object Assistant {
         return state() + mapOf("config" to (config.fields() + ("hasKey" to !prefs.getString("secret","").isNullOrEmpty())),
             "ios" to false, "turns" to (0 until entries.length()).map { entries.getJSONObject(it).fields() })
     }
+    fun isEnabled(key: String): Boolean {
+        val modes = config.optJSONArray("modes")
+        if (modes != null) return (0 until modes.length()).any { modes.optString(it) == key }
+        return config.optString("mode") == key
+    }
     fun notifyViews() {
         channel?.invokeMethod("update", state())
         overlayUpdate?.invoke()
@@ -156,6 +172,11 @@ object Assistant {
         val old = config
         val next=JSONObject()
         for(k in listOf("mode","url","prompt","model","demo","history")) next.put(k,data[k])
+        val requested = (data["modes"] as? List<*>)?.map { it.toString() }?.distinct()
+            ?.filter { it in listOf("app", "overlay") }.orEmpty()
+        val modes = if (requested.isEmpty()) listOf(data["mode"]?.toString() ?: "app") else requested
+        next.put("modes", JSONArray(modes))
+        if (!modes.contains(next.optString("mode"))) next.put("mode", modes.first())
         val address=Uri.parse(next.getString("url"))
         require(address.scheme=="https" && !address.host.isNullOrEmpty() && address.userInfo==null && address.query==null && address.fragment==null) { "API 地址必须使用 HTTPS。" }
         val secret=(data["key"] as? String).orEmpty().trim()

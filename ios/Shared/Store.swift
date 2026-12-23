@@ -5,7 +5,8 @@ struct Settings: Codable {
     var baseURL = "https://api.openai.com/v1"
     var model = "gpt-4o-mini"
     var prompt = "请用用户所用的语言回答。先给结论，再解释要点。"
-    var mode = "card"
+    var mode = "app"
+    var modes = ["app"]
     var demo = true
     var saveHistory = true
     var shareEnabled = true
@@ -13,7 +14,7 @@ struct Settings: Codable {
     var showPreview = false
 
     var fields: [String: Any] {
-        ["url": baseURL, "model": model, "prompt": prompt, "mode": mode,
+        ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
          "font": font, "preview": showPreview, "hasKey": !Vault.key.isEmpty]
     }
@@ -28,13 +29,40 @@ struct Settings: Codable {
         model = (data["model"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty else { throw Problem("请填写模型名称。") }
         prompt = data["prompt"] as? String ?? ""
-        mode = data["mode"] as? String ?? "card"
+        mode = data["mode"] as? String ?? "app"
+        let requested = (data["modes"] as? [String]) ?? []
+        let valid = requested.filter { ["card", "reader", "share", "island", "app", "overlay"].contains($0) }
+        modes = valid.reduce(into: [String]()) { result, value in
+            if !result.contains(value) { result.append(value) }
+        }
+        if modes.isEmpty { modes = [mode] }
+        if !modes.contains(mode) { mode = modes.first ?? "app" }
         demo = data["demo"] as? Bool ?? true
         saveHistory = data["history"] as? Bool ?? true
         shareEnabled = data["share"] as? Bool ?? true
         font = min(30, max(16, data["font"] as? Int ?? 22))
         showPreview = data["preview"] as? Bool ?? false
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        baseURL = try values.decodeIfPresent(String.self, forKey: .baseURL) ?? "https://api.openai.com/v1"
+        model = try values.decodeIfPresent(String.self, forKey: .model) ?? "gpt-4o-mini"
+        prompt = try values.decodeIfPresent(String.self, forKey: .prompt) ?? ""
+        mode = try values.decodeIfPresent(String.self, forKey: .mode) ?? "app"
+        modes = try values.decodeIfPresent([String].self, forKey: .modes) ?? [mode]
+        demo = try values.decodeIfPresent(Bool.self, forKey: .demo) ?? true
+        saveHistory = try values.decodeIfPresent(Bool.self, forKey: .saveHistory) ?? true
+        shareEnabled = try values.decodeIfPresent(Bool.self, forKey: .shareEnabled) ?? true
+        font = try values.decodeIfPresent(Int.self, forKey: .font) ?? 22
+        showPreview = try values.decodeIfPresent(Bool.self, forKey: .showPreview) ?? false
+    }
+
+    func isEnabled(_ key: String) -> Bool { modes.contains(key) }
 }
 
 struct Problem: LocalizedError {

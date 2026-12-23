@@ -48,8 +48,8 @@ enum NativeHost {
                         let previous = Vault.settings
                         try Vault.save(data)
                         let next = Vault.settings
-                        if next.mode != "reader" { Reader.shared.close() }
-                        if next.mode != "island" { ProgressPanel.shared.dismiss() }
+                        if !next.isEnabled("reader") { Reader.shared.close() }
+                        if !next.isEnabled("island") { ProgressPanel.shared.dismiss() }
                         if previous.demo != next.demo || previous.baseURL != next.baseURL ||
                            previous.model != next.model || previous.prompt != next.prompt ||
                            !(data["key"] as? String ?? "").isEmpty || data["clearKey"] as? Bool == true {
@@ -64,6 +64,10 @@ enum NativeHost {
                     case "reset": chat.reset(); result(state())
                     case "clear": chat.reset(); Vault.clearHistory(); result(nil)
                     case "floating":
+                        guard Vault.settings.isEnabled("reader") else {
+                            result(FlutterError(code: "mode", message: "画中画阅读模式未启用。请在设置中开启。", details: nil))
+                            break
+                        }
                         if Reader.shared.active { Reader.shared.close(); result(nil) }
                         else {
                             Reader.shared.open { error in

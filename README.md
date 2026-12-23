@@ -4,7 +4,7 @@
 
 一个支持流式回答的移动问答助手。阅读文章时用快捷指令提问，想接着聊就打开分享面板，切换应用后还可以试用画中画。
 
-**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.0/AutoGLM-XRR-0.1.0-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
+**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.1/AutoGLM-XRR-0.1.1-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
 
 > [!IMPORTANT]
 > iPhone 需要 iOS 26.0 或更高版本。下载的是 **未签名 ARM64 真机包**，普通 iPhone 需要自行签名才能安装。要使用分享问答，请同时签名两个扩展并配置共享 App Group。[查看签名清单](#安装与签名)
@@ -30,13 +30,13 @@ XRR 不会自动操控手机，也不会自行读取其他应用的屏幕。只�
 
 ## 安装与签名
 
-1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.0-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
+1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.1-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
 2. 在签名前核对下载摘要。Windows 可用下方命令，输出应与 `SHA256SUMS` 中的摘要相同。签名会改变文件内容，请在签名前比较。
 3. 在自己的签名环境里为主程序和扩展配置证书与描述文件。确保工具支持嵌套扩展，并保留 `PlugIns` 目录。只在自己的设备或可信的签名环境使用证书，勿将私钥上传到本仓库。
 4. 安装完成后先打开一次主应用，再配置快捷指令、分享菜单和实时活动。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.0-unsigned.ipa
+Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.1-unsigned.ipa
 ```
 
 | 包内路径 | 默认 Bundle ID | 用途 |
@@ -69,11 +69,17 @@ Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.0-unsigned.ipa
 
 ## 模式切换
 
-点底部 **设置 → 交互模式**，选中后会看到绿色对勾和对应的说明，最后点 **保存**。首页深色横条显示当前选择。点横条文字可再次查看操作说明。切换离开画中画模式会关闭阅读窗口，离开实时活动模式会结束活动。快捷指令入口可以和其他模式配合使用。
+点底部 **设置 → 交互模式**。每一行右侧的开关负责独立启用或关闭入口，允许同时打开多种模式。点击已启用的卡片标题会把它设为首页主入口，最后点 **保存**。首页深色横条会显示「多模式入口」以及所有已启用的模式。切换关闭画中画模式会关闭阅读窗口，关闭实时活动模式会结束活动，其他入口仍然保留。
 
 | **画中画与字号** | **允许分享问答** | **查看使用说明** |
 | :---: | :---: | :---: |
 | <a href="Pictures/reader-options.png"><img src="Pictures/reader-options.png" width="250" alt="画中画阅读设置及字号滑块"></a> | <a href="Pictures/share.png"><img src="Pictures/share.png" width="250" alt="分享问答模式和分享开关"></a> | <a href="Pictures/share-guide.png"><img src="Pictures/share-guide.png" width="250" alt="点击首页模式提示后弹出的操作说明"></a> |
+
+### 多模式共存
+
+推荐按设备和场景同时打开入口。例如同时启用 **快捷卡片 + 画中画阅读 + 实时活动**，可以用快捷指令发问，画中画阅读完整回答，灵动岛显示字数并提供停止按钮。再启用 **分享问答** 后，可以在另一个 App 的分享面板里输入更长的追问。每个入口都连接同一个当前会话，停止生成会同步影响已开启的显示层。
+
+如果只想使用一个入口，关闭其余开关即可。应用不会因为启用某个入口就自动弹出画中画或打开分享面板，画中画仍需前台点击开启，分享问答仍需从系统分享菜单主动调用。
 
 ### 快捷卡片
 
@@ -88,11 +94,11 @@ Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.0-unsigned.ipa
 
 **附带截图时**，新建另一条快捷指令，把系统「截屏」放在最前面，保留截图变量，再添加「请求输入」。给「询问 XRR」分别指定问题文本和截图变量。先在无敏感信息的页面测试。输入框出现前截屏，可以避免把键盘和提示框一起发送。只在确实需要图像时使用这条指令。
 
-每次通过「询问 XRR」提交的问题都单独开始。0.1.0 发布包使用 Xcode 26.6 构建。只在使用新版 SDK 编译且系统支持时，源码才启用 iOS 27 的 LongRunningIntent。若耗时较长的快捷指令中断，请改用分享面板或主应用。系统展示方式和是否需要确认由入口、设备锁定状态及系统策略决定。参考 [Apple 请求输入](https://support.apple.com/zh-cn/guide/shortcuts/apd68b5c9161/ios) 和 [轻点背面](https://support.apple.com/zh-cn/guide/iphone/iphaa57e7885/ios)。
+每次通过「询问 XRR」提交的问题都单独开始。0.1.1 发布包使用 Xcode 26.6 构建。只在使用新版 SDK 编译且系统支持时，源码才启用 iOS 27 的 LongRunningIntent。若耗时较长的快捷指令中断，请改用分享面板或主应用。系统展示方式和是否需要确认由入口、设备锁定状态及系统策略决定。参考 [Apple 请求输入](https://support.apple.com/zh-cn/guide/shortcuts/apd68b5c9161/ios) 和 [轻点背面](https://support.apple.com/zh-cn/guide/iphone/iphaa57e7885/ios)。
 
 ### 画中画阅读
 
-1. 在「设置 → 交互模式」选 **画中画阅读**。拖动滑块选择字号，点保存。
+1. 在「设置 → 交互模式」启用 **画中画阅读**。它可以和实时活动、分享问答同时启用。拖动滑块选择字号，点保存。
 2. 在 XRR 首页点深色横条右端的 **开启**，等待系统画中画出现。必须从前台主动开启。小窗不会在后台自行弹出。
 3. 发送问题后切换到其他应用，或从其他 App 使用前面创建的「随手问」。小窗绘制最近的文字，长回答会向上滚动。
 4. 用系统手势调整窗口位置和大小。轻点窗口唤出播放控件，暂停或恢复文字刷新。点系统关闭键只收起阅读器，结束生成请使用停止指令。
@@ -112,7 +118,7 @@ Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.0-unsigned.ipa
 
 ### 实时活动
 
-在设置中选择 **实时活动**。建议先从主应用发送问题，进入其他应用后，在支持的机型上长按灵动岛，或到锁屏查看进度。展开后有「暂停阅读」「停止生成」按钮。
+在设置中启用 **实时活动**。它可以和画中画、快捷卡片、分享问答同时启用。建议先从主应用发送问题，进入其他应用后，在支持的机型上长按灵动岛，或到锁屏查看进度。展开后有「暂停阅读」「停止生成」按钮。
 
 默认显示状态与已显示的字数。开启「显示回答片段」后，锁屏也可能展示回答末尾的文字。实时活动按间隔更新，系统决定最终刷新时机。若需逐字阅读，使用画中画或主界面。
 

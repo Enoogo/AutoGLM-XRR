@@ -61,7 +61,7 @@ final class ProgressPanel {
     func sync(_ chat: Conversation) {
         guard let value = chat.turn else { dismiss(); return }
         if current?.attributes.request != value.id { dismiss() }
-        guard Vault.settings.mode == "island" else { dismiss(); return }
+        guard Vault.settings.isEnabled("island") else { dismiss(); return }
         let state = AnswerStatus.ContentState(count: chat.showing.count, phase: value.status,
             preview: Vault.settings.showPreview ? String(chat.showing.suffix(55)) : "",
             paused: chat.frozen != nil)

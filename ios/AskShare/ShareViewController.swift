@@ -36,8 +36,8 @@ final class ShareModel: ObservableObject {
             pending = false
             return
         }
-        guard Vault.settings.shareEnabled else {
-            error = "分享问答已关闭，请在 XRR 设置里开启。"
+        guard Vault.settings.shareEnabled && Vault.settings.isEnabled("share") else {
+            error = "分享问答模式未启用，请在 XRR 设置里开启。"
             pending = false
             return
         }

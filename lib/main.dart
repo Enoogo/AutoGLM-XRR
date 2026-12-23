@@ -66,9 +66,35 @@ const modes = [
 List<PanelMode> available(bool ios) => modes
     .where((m) => ios ? m.key != 'overlay' : ['app', 'overlay'].contains(m.key))
     .toList();
-PanelMode selected(Data config, bool ios) =>
-    available(ios)
-        .firstWhere((m) => m.key == config['mode'], orElse: () => modes.last);
+List<String> configuredModes(Data config, bool ios) {
+  final allowed = available(ios).map((m) => m.key).toSet();
+  final raw = config['modes'];
+  final values = raw is List
+      ? raw.map((value) => value.toString()).where(allowed.contains).toList()
+      : <String>[];
+  final fallback = config['mode']?.toString();
+  final result = <String>{
+    ...values,
+    if (values.isEmpty && fallback != null && allowed.contains(fallback))
+      fallback,
+  }.toList();
+  if (result.isEmpty) {
+    result.add(allowed.contains('app') ? 'app' : available(ios).first.key);
+  }
+  return result;
+}
+
+bool modeEnabled(Data config, bool ios, String key) =>
+    configuredModes(config, ios).contains(key);
+
+PanelMode selected(Data config, bool ios) {
+  final active = configuredModes(config, ios);
+  return available(ios).firstWhere(
+    (m) => m.key == config['mode'] && active.contains(m.key),
+    orElse: () => available(ios).firstWhere((m) => active.contains(m.key)),
+  );
+}
+
 bool validEndpoint(String input) {
   final url = Uri.tryParse(input.trim());
   return url != null &&
@@ -358,7 +384,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   Widget panel() {
-    final floatingMode = ['reader', 'overlay'].contains(mode.key);
+    final active = available(ios)
+        .where((item) => modeEnabled(config, ios, item.key))
+        .toList();
+    final floatingMode = modeEnabled(config, ios, ios ? 'reader' : 'overlay');
+    final panelTitle = active.length > 1 ? '多模式入口' : mode.title;
+    final panelSubtitle = active.length > 1
+        ? active.map((item) => item.title).join(' · ')
+        : mode.subtitle;
     return Container(
       margin: const EdgeInsets.fromLTRB(18, 4, 18, 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -368,7 +401,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ),
       child: Row(
         children: [
-          Icon(mode.icon, color: const Color(0xff8aead3), size: 24),
+          Icon(
+            active.length > 1 ? Icons.hub_rounded : mode.icon,
+            color: const Color(0xff8aead3),
+            size: 24,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: InkWell(
@@ -377,7 +414,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    mode.title,
+                    panelTitle,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -385,7 +422,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                   ),
                   Text(
-                    floating ? '已开启 · 点此看用法' : mode.subtitle,
+                    floating ? '已开启 · 点此看用法' : panelSubtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -826,6 +863,29 @@ class _PreferencesState extends State<Preferences> {
   bool clearKey = false;
   bool hidden = true;
   PanelMode get mode => selected(config, widget.ios);
+  List<String> get activeModes => configuredModes(config, widget.ios);
+
+  bool isModeEnabled(String key) => activeModes.contains(key);
+
+  void toggleMode(PanelMode selectedMode, bool enabled) {
+    final next = [...activeModes];
+    if (enabled) {
+      if (!next.contains(selectedMode.key)) next.add(selectedMode.key);
+      config['mode'] = selectedMode.key;
+    } else {
+      next.remove(selectedMode.key);
+      if (next.isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('至少保留一种交互模式。')));
+        return;
+      }
+      if (config['mode'] == selectedMode.key) config['mode'] = next.first;
+    }
+    config['modes'] = next;
+    if (selectedMode.key == 'share') config['share'] = enabled;
+    setState(() {});
+  }
+
   @override
   void dispose() {
     url.dispose();
@@ -884,23 +944,37 @@ class _PreferencesState extends State<Preferences> {
       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
     ),
   );
-  Widget option(
-    String key,
-    String title,
-    String detail,
-  ) => SwitchListTile.adaptive(
-    title: Text(
-      title,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-    ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-    subtitle: Text(detail, style: const TextStyle(fontSize: 12, color: muted)),
-    value: config[key] == true,
-    onChanged: (v) => setState(() {
-      config[key] = v;
-      if (!v && key == 'share' && mode.key == 'share') config['mode'] = 'card';
-    }),
-  );
+  Widget option(String key, String title, String detail) =>
+      SwitchListTile.adaptive(
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+        subtitle: Text(
+          detail,
+          style: const TextStyle(fontSize: 12, color: muted),
+        ),
+        value: config[key] == true,
+        onChanged: (v) => setState(() {
+          config[key] = v;
+          if (key == 'share') {
+            final next = [...activeModes];
+            if (v) {
+              if (!next.contains('share')) next.add('share');
+              config['mode'] = 'share';
+            } else {
+              next.remove('share');
+              if (next.isEmpty) {
+                config['share'] = true;
+                return;
+              }
+              if (mode.key == 'share') config['mode'] = next.first;
+            }
+            config['modes'] = next;
+          }
+        }),
+      );
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -918,33 +992,46 @@ class _PreferencesState extends State<Preferences> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  section('交互模式'),
+                  section('交互模式（可同时启用多个）'),
+                  const Text(
+                    '每个模式都是独立入口。启用多个后，画中画、实时活动、分享面板和快捷指令可以并存。点击卡片标题会把它设为首页主入口。',
+                    style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  const SizedBox(height: 12),
                   for (final m in available(widget.ios))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Material(
-                        color: mode.key == m.key ? soft : Colors.white,
+                        color: isModeEnabled(m.key) ? soft : Colors.white,
                         borderRadius: BorderRadius.circular(18),
                         child: ListTile(
                           leading: Icon(m.icon, color: teal),
-                          title: Text(
-                            m.title,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  m.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              if (mode.key == m.key)
+                                const Text(
+                                  '主入口',
+                                  style: TextStyle(fontSize: 11, color: teal),
+                                ),
+                            ],
                           ),
                           subtitle: Text(
-                            m.subtitle,
+                            '${isModeEnabled(m.key) ? '已启用' : '未启用'} · ${m.subtitle}',
                             style: const TextStyle(fontSize: 12, color: muted),
                           ),
-                          trailing: Icon(
-                            mode.key == m.key
-                                ? Icons.check_circle_rounded
-                                : Icons.circle_outlined,
-                            color: mode.key == m.key ? teal : Colors.black26,
+                          trailing: Switch.adaptive(
+                            value: isModeEnabled(m.key),
+                            onChanged: (value) => toggleMode(m, value),
                           ),
-                          onTap: () => setState(() {
-                            config['mode'] = m.key;
-                            if (m.key == 'share') config['share'] = true;
-                          }),
+                          onTap: () => toggleMode(m, true),
                         ),
                       ),
                     ),
@@ -956,7 +1043,7 @@ class _PreferencesState extends State<Preferences> {
                       height: 1.65,
                     ),
                   ),
-                  if (mode.key == 'reader') ...[
+                  if (isModeEnabled('reader')) ...[
                     Text('阅读字号  ${config["font"]}'),
                     Slider(
                       value: (config['font'] as num? ?? 22).toDouble(),
@@ -967,7 +1054,7 @@ class _PreferencesState extends State<Preferences> {
                           setState(() => config['font'] = value.round()),
                     ),
                   ],
-                  if (mode.key == 'island') ...[
+                  if (isModeEnabled('island')) ...[
                     option('preview', '显示回答片段', '开启后锁屏和灵动岛将显示回答末尾的部分内容。'),
                     if (!widget.activities)
                       TextButton(
@@ -1062,7 +1149,7 @@ class _PreferencesState extends State<Preferences> {
                   const SizedBox(height: 14),
                   const Center(
                     child: Text(
-                      'AutoGLM XRR   ·   0.1.0',
+                      'AutoGLM XRR   ·   0.1.1',
                       style: TextStyle(color: muted, fontSize: 12),
                     ),
                   ),
