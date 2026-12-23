@@ -58,7 +58,12 @@ class MainActivity : FlutterActivity() {
                     "stop" -> { Assistant.stop(); result.success(Assistant.state()) }
                     "reset" -> { Assistant.reset(); result.success(Assistant.state()) }
                     "clear" -> { Assistant.clear(); result.success(null) }
-                    "clearAllData" -> { Assistant.clearAllData(); result.success(null) }
+                    "clearAllData" -> {
+                        Assistant.clearAllData()
+                        stopService(Intent(this, Overlay::class.java))
+                        stopService(Intent(this, VoiceService::class.java))
+                        result.success(null)
+                    }
                     "getLogs" -> result.success(Assistant.logs())
                     "clearLogs" -> { Assistant.clearLogs(); result.success(null) }
                     "testConnection" -> Assistant.testConnection { message -> result.success(message) }

@@ -68,6 +68,8 @@ enum NativeHost {
                     case "clear": chat.reset(); Vault.clearHistory(); result(nil)
                     case "clearAllData":
                         chat.reset()
+                        Reader.shared.close()
+                        ProgressPanel.shared.dismiss()
                         Vault.clearHistory()
                         Vault.profiles = []
                         Vault.templates = []
