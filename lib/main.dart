@@ -1413,6 +1413,11 @@ class _PreferencesState extends State<Preferences> {
                           helperText: '多个唤醒词用英文逗号分隔，例如：你好小智,小助手',
                         ),
                       ),
+                    option(
+                      'concealOverlay',
+                      '悬浮窗启动时只显示圆球',
+                      'Android 开启悬浮窗后先显示可拖动的圆球，需要时点圆球展开完整面板。',
+                    ),
                   ],
                   const SizedBox(height: 12),
                   TextFormField(

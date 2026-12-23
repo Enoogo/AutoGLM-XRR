@@ -61,13 +61,18 @@ class Overlay : Service() {
     override fun onCreate(){
         super.onCreate()
         Assistant.init(applicationContext)
+        compact=Assistant.config.optBoolean("concealOverlay",false)
         val channel="xrr_reader"
         val intent=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val manager=getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(channel,"悬浮问答",NotificationManager.IMPORTANCE_LOW))
         val leave=PendingIntent.getService(this,1,Intent(this,Overlay::class.java).setAction("close"),PendingIntent.FLAG_IMMUTABLE)
+        val pauseAction=PendingIntent.getService(this,2,Intent(this,Overlay::class.java).setAction("pause"),PendingIntent.FLAG_IMMUTABLE)
+        val stopAction=PendingIntent.getService(this,3,Intent(this,Overlay::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
         val notification=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("AutoGLM XRR").setContentText("正在显示问答悬浮窗").setContentIntent(intent)
+            .addAction(Notification.Action.Builder(null,"暂停/继续",pauseAction).build())
+            .addAction(Notification.Action.Builder(null,"停止生成",stopAction).build())
             .addAction(Notification.Action.Builder(null,"关闭悬浮窗",leave).build()).setOngoing(true).build()
         try {
             if(Build.VERSION.SDK_INT>=34)startForeground(7,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -92,7 +97,11 @@ class Overlay : Service() {
         }
     }
     override fun onStartCommand(intent:Intent?, flags:Int,startId:Int):Int{
-        if(intent?.action=="close")stopSelf()
+        when(intent?.action){
+            "close" -> stopSelf()
+            "pause" -> Assistant.pause()
+            "stop" -> Assistant.stop()
+        }
         return START_NOT_STICKY
     }
     private fun focus(value:Boolean){
