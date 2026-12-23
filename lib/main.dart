@@ -682,15 +682,25 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if ((turn['error'] ?? '').isNotEmpty)
           Text(turn['error'], style: const TextStyle(color: Colors.red)),
         if (!busy)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {
-                prompt.text = turn['question'] ?? '';
-              },
-              icon: const Icon(Icons.edit_outlined, size: 17),
-              label: const Text('编辑后重问'),
-            ),
+          Row(
+            children: [
+              if (['failed', 'stopped'].contains(turn['status']))
+                TextButton.icon(
+                  onPressed: () {
+                    prompt.text = turn['question'] ?? '';
+                    send();
+                  },
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('重试'),
+                ),
+              TextButton.icon(
+                onPressed: () {
+                  prompt.text = turn['question'] ?? '';
+                },
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('编辑后重问'),
+              ),
+            ],
           ),
       ],
     );
