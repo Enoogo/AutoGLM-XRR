@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo
 
 class VoiceService : Service(), RecognitionListener {
     private var recognizer: SpeechRecognizer? = null
+    @Volatile private var stopped = false
     private val channel = "xrr_voice"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -48,7 +49,7 @@ class VoiceService : Service(), RecognitionListener {
         recognizer?.startListening(intent)
     }
 
-    private fun restart() { android.os.Handler(mainLooper).postDelayed({ if (!isDestroyed) listen() }, 700) }
+    private fun restart() { android.os.Handler(mainLooper).postDelayed({ if (!stopped) listen() }, 700) }
 
     override fun onResults(results: android.os.Bundle?) {
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
@@ -73,6 +74,7 @@ class VoiceService : Service(), RecognitionListener {
     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
 
     override fun onDestroy() {
+        stopped = true
         recognizer?.cancel(); recognizer?.destroy(); recognizer = null
         super.onDestroy()
     }
