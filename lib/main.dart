@@ -1001,6 +1001,15 @@ class _PreferencesState extends State<Preferences> {
   late final url = TextEditingController(text: config['url']);
   late final model = TextEditingController(text: config['model']);
   late final instruction = TextEditingController(text: config['prompt']);
+  late final maxTokens = TextEditingController(
+    text: config['maxTokens']?.toString() ?? '',
+  );
+  late final temperature = TextEditingController(
+    text: config['temperature']?.toString() ?? '',
+  );
+  late final topP = TextEditingController(
+    text: config['topP']?.toString() ?? '',
+  );
   late final wakeWords = TextEditingController(
     text: config['wakeWords'] ?? '你好小智',
   );
@@ -1040,6 +1049,9 @@ class _PreferencesState extends State<Preferences> {
     url.dispose();
     model.dispose();
     instruction.dispose();
+    maxTokens.dispose();
+    temperature.dispose();
+    topP.dispose();
     wakeWords.dispose();
     keyField.dispose();
     super.dispose();
@@ -1047,6 +1059,32 @@ class _PreferencesState extends State<Preferences> {
 
   Future<void> save() async {
     if (!form.currentState!.validate()) return;
+    final parsedMaxTokens = int.tryParse(maxTokens.text.trim());
+    final parsedTemperature = double.tryParse(temperature.text.trim());
+    final parsedTopP = double.tryParse(topP.text.trim());
+    if (maxTokens.text.trim().isNotEmpty &&
+        (parsedMaxTokens == null ||
+            parsedMaxTokens < 1 ||
+            parsedMaxTokens > 1_000_000)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('最大输出 Token 数应为 1 到 1000000')),
+      );
+      return;
+    }
+    if (temperature.text.trim().isNotEmpty &&
+        (parsedTemperature == null ||
+            parsedTemperature < 0 ||
+            parsedTemperature > 2)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('温度应为 0 到 2')));
+      return;
+    }
+    if (topP.text.trim().isNotEmpty &&
+        (parsedTopP == null || parsedTopP <= 0 || parsedTopP > 1)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Top-P 应大于 0 且不超过 1')));
+      return;
+    }
     final erases = widget.data['history'] == true && config['history'] == false;
     final removes =
         widget.data['hasKey'] == true &&
@@ -1082,6 +1120,9 @@ class _PreferencesState extends State<Preferences> {
       'url': url.text.trim(),
       'model': model.text.trim(),
       'prompt': instruction.text.trim(),
+      'maxTokens': parsedMaxTokens,
+      'temperature': parsedTemperature,
+      'topP': parsedTopP,
       'wakeWords': wakeWords.text.trim(),
       'key': keyField.text.trim(),
       'clearKey': clearKey,
@@ -1275,6 +1316,9 @@ class _PreferencesState extends State<Preferences> {
       'url': url.text.trim(),
       'model': model.text.trim(),
       'prompt': instruction.text.trim(),
+      'maxTokens': maxTokens.text.trim(),
+      'temperature': temperature.text.trim(),
+      'topP': topP.text.trim(),
       'wakeWords': wakeWords.text.trim(),
       'key': '<已隐藏>',
       'hasKey': config['hasKey'] == true,
@@ -1543,6 +1587,50 @@ class _PreferencesState extends State<Preferences> {
                         onPressed: () => setState(() => hidden = !hidden),
                       ),
                     ),
+                  ),
+                  section('高级模型参数（可选）'),
+                  const Text(
+                    '留空时不发送这些字段，由服务商使用自己的默认值。不同模型对参数的支持范围可能不同。',
+                    style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: maxTokens,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '最大输出 Token 数',
+                      hintText: '例如 4096',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: temperature,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: '温度',
+                            hintText: '0 到 2',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: topP,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Top-P',
+                            hintText: '0 到 1',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

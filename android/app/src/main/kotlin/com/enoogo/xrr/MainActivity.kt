@@ -176,6 +176,7 @@ object Assistant {
         .put("prompt","请用用户所用的语言回答。先给结论，再解释要点。")
         .put("mode","overlay").put("modes", JSONArray().put("overlay").put("app"))
         .put("demo",true).put("history",true).put("slowMode",false).put("concealOverlay",false)
+        .put("maxTokens", JSONObject.NULL).put("temperature", JSONObject.NULL).put("topP", JSONObject.NULL)
         .put("continuousListening",false).put("wakeWords","你好小智")
     private fun nativeValue(value: Any?): Any? = when (value) {
         is JSONArray -> (0 until value.length()).map { nativeValue(value.opt(it)) }
@@ -192,6 +193,11 @@ object Assistant {
     }
     fun logs(): String = prefs.getString("logs", "") ?: ""
     fun clearLogs() { prefs.edit().remove("logs").apply() }
+    private fun applyModelOptions(body: JSONObject, params: JSONObject) {
+        if (params.has("maxTokens") && !params.isNull("maxTokens")) body.put("max_tokens", params.optInt("maxTokens"))
+        if (params.has("temperature") && !params.isNull("temperature")) body.put("temperature", params.optDouble("temperature"))
+        if (params.has("topP") && !params.isNull("topP")) body.put("top_p", params.optDouble("topP"))
+    }
     fun overlayPosition(): Pair<Int,Int>? {
         if (!prefs.contains("overlayX") || !prefs.contains("overlayY")) return null
         return prefs.getInt("overlayX", 12) to prefs.getInt("overlayY", 84)
@@ -217,6 +223,7 @@ object Assistant {
                 val body = JSONObject().put("model", params.getString("model"))
                     .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "Hi")))
                     .put("stream", false)
+                applyModelOptions(body, params)
                 connection.outputStream.use { it.write(body.toString().toByteArray()) }
                 val code = connection.responseCode
                 connection.disconnect()
@@ -287,7 +294,7 @@ object Assistant {
     fun configure(data: Map<*, *>) {
         val old = config
         val next=JSONObject()
-        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords")) next.put(k,data[k])
+        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP")) next.put(k,data[k])
         val requested = (data["modes"] as? List<*>)?.map { it.toString() }?.distinct()
             ?.filter { it in listOf("app", "overlay") }.orEmpty()
         val modes = if (requested.isEmpty()) listOf(data["mode"]?.toString() ?: "app") else requested
@@ -383,6 +390,7 @@ object Assistant {
                     val key=Secrets.open(sealedKey)
                     if(key.isNotEmpty())conn.setRequestProperty("Authorization","Bearer $key")
                     val body=JSONObject().put("model",params.getString("model")).put("messages",messages).put("stream",true)
+                    applyModelOptions(body, params)
                     val lower=params.optString("model").lowercase()
                     if(params.optBoolean("slowMode") && (lower.contains("deepseek-flash") || lower.contains("deepseek-v4-flash"))) {
                         body.put("thinking", JSONObject().put("type", "enabled"))

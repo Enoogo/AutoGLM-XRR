@@ -15,11 +15,18 @@ struct Settings: Codable {
     var slowMode = false
     var continuousListening = false
     var wakeWords = "你好小智"
+    var maxTokens: Int?
+    var temperature: Double?
+    var topP: Double?
 
     var fields: [String: Any] {
-        ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
+        var value: [String: Any] = ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
          "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "hasKey": !Vault.key.isEmpty]
+        if let maxTokens { value["maxTokens"] = maxTokens }
+        if let temperature { value["temperature"] = temperature }
+        if let topP { value["topP"] = topP }
+        return value
     }
 
     init() {}
@@ -48,10 +55,27 @@ struct Settings: Codable {
         slowMode = data["slowMode"] as? Bool ?? false
         continuousListening = data["continuousListening"] as? Bool ?? false
         wakeWords = data["wakeWords"] as? String ?? "你好小智"
+        maxTokens = Self.integer(data["maxTokens"])
+        temperature = Self.double(data["temperature"])
+        topP = Self.double(data["topP"])
+    }
+
+    private static func integer(_ value: Any?) -> Int? {
+        if let value = value as? Int { return value }
+        if let value = value as? NSNumber { return value.intValue }
+        if let value = value as? String { return Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return nil
+    }
+
+    private static func double(_ value: Any?) -> Double? {
+        if let value = value as? Double { return value }
+        if let value = value as? NSNumber { return value.doubleValue }
+        if let value = value as? String { return Double(value.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return nil
     }
 
     private enum CodingKeys: String, CodingKey {
-        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP
     }
 
     init(from decoder: Decoder) throws {
@@ -69,6 +93,9 @@ struct Settings: Codable {
         slowMode = try values.decodeIfPresent(Bool.self, forKey: .slowMode) ?? false
         continuousListening = try values.decodeIfPresent(Bool.self, forKey: .continuousListening) ?? false
         wakeWords = try values.decodeIfPresent(String.self, forKey: .wakeWords) ?? "你好小智"
+        maxTokens = try values.decodeIfPresent(Int.self, forKey: .maxTokens)
+        temperature = try values.decodeIfPresent(Double.self, forKey: .temperature)
+        topP = try values.decodeIfPresent(Double.self, forKey: .topP)
     }
 
     func isEnabled(_ key: String) -> Bool { modes.contains(key) }

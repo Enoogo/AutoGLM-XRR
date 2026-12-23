@@ -44,6 +44,9 @@ enum ResponseReader {
         let secret = credential
         if !secret.isEmpty { req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization") }
         var body: [String: Any] = ["model": settings.model, "messages": rows, "stream": true]
+        if let maxTokens = settings.maxTokens { body["max_tokens"] = maxTokens }
+        if let temperature = settings.temperature { body["temperature"] = temperature }
+        if let topP = settings.topP { body["top_p"] = topP }
         let deepSeek = settings.model.lowercased().contains("deepseek-flash") || settings.model.lowercased().contains("deepseek-v4-flash")
         if settings.slowMode && deepSeek {
             body["thinking"] = ["type": "enabled"]
