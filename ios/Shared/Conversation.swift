@@ -120,8 +120,8 @@ final class Conversation: ObservableObject {
         frozen = nil
         Vault.owner = id
         turn = value
-        Vault.appendLog("started request \(id) demo=\(options.demo) model=\(options.model)")
         let options = Vault.settings
+        Vault.appendLog("started request \(id) demo=\(options.demo) model=\(options.model)")
         let credential = options.demo ? "" : Vault.key
         let prior = context
         changed?()
