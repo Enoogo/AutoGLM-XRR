@@ -1030,6 +1030,9 @@ class _PreferencesState extends State<Preferences> {
   late final contextTurns = TextEditingController(
     text: (config['contextTurns'] ?? 4).toString(),
   );
+  late final timeoutSeconds = TextEditingController(
+    text: (config['timeoutSeconds'] ?? 90).toString(),
+  );
   late final wakeWords = TextEditingController(
     text: config['wakeWords'] ?? '你好小智',
   );
@@ -1074,6 +1077,7 @@ class _PreferencesState extends State<Preferences> {
     topP.dispose();
     historyLimit.dispose();
     contextTurns.dispose();
+    timeoutSeconds.dispose();
     wakeWords.dispose();
     keyField.dispose();
     super.dispose();
@@ -1086,6 +1090,7 @@ class _PreferencesState extends State<Preferences> {
     final parsedTopP = double.tryParse(topP.text.trim());
     final parsedHistoryLimit = int.tryParse(historyLimit.text.trim());
     final parsedContextTurns = int.tryParse(contextTurns.text.trim());
+    final parsedTimeout = int.tryParse(timeoutSeconds.text.trim());
     if (maxTokens.text.trim().isNotEmpty &&
         (parsedMaxTokens == null ||
             parsedMaxTokens < 1 ||
@@ -1121,6 +1126,11 @@ class _PreferencesState extends State<Preferences> {
         parsedContextTurns > 8) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('追问上下文轮数应为 0 到 8')));
+      return;
+    }
+    if (parsedTimeout == null || parsedTimeout < 10 || parsedTimeout > 600) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('网络超时应为 10 到 600 秒')));
       return;
     }
     final erases = widget.data['history'] == true && config['history'] == false;
@@ -1163,6 +1173,7 @@ class _PreferencesState extends State<Preferences> {
       'topP': parsedTopP,
       'historyLimit': parsedHistoryLimit,
       'contextTurns': parsedContextTurns,
+      'timeoutSeconds': parsedTimeout,
       'wakeWords': wakeWords.text.trim(),
       'key': keyField.text.trim(),
       'clearKey': clearKey,
@@ -1361,6 +1372,7 @@ class _PreferencesState extends State<Preferences> {
       'topP': topP.text.trim(),
       'historyLimit': historyLimit.text.trim(),
       'contextTurns': contextTurns.text.trim(),
+      'timeoutSeconds': timeoutSeconds.text.trim(),
       'wakeWords': wakeWords.text.trim(),
       'key': '<已隐藏>',
       'hasKey': config['hasKey'] == true,
@@ -1416,6 +1428,8 @@ class _PreferencesState extends State<Preferences> {
           imported['historyLimit']?.toString() ?? historyLimit.text;
       contextTurns.text =
           imported['contextTurns']?.toString() ?? contextTurns.text;
+      timeoutSeconds.text =
+          imported['timeoutSeconds']?.toString() ?? timeoutSeconds.text;
       wakeWords.text = imported['wakeWords']?.toString() ?? wakeWords.text;
       imported.remove('key');
       imported.remove('hasKey');
@@ -1898,6 +1912,15 @@ class _PreferencesState extends State<Preferences> {
                     decoration: const InputDecoration(
                       labelText: '追问携带的上下文轮数',
                       helperText: '范围 0 到 8。设为 0 可让每次追问都从当前问题开始。',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: timeoutSeconds,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '网络超时（秒）',
+                      helperText: '范围 10 到 600。流式回答在这段时间内没有网络数据时会失败。',
                     ),
                   ),
                   const SizedBox(height: 10),
