@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,6 +182,51 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   bool get busy => turn['status'] == 'streaming';
   bool get paused => turn['paused'] == true;
   bool get demo => config['demo'] != false;
+
+  Future<void> exportHistory() async {
+    if (records.isEmpty) {
+      toast('还没有可导出的问答记录');
+      return;
+    }
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.article_outlined),
+              title: const Text('导出 Markdown'),
+              subtitle: const Text('适合阅读、归档和发送给其他应用'),
+              onTap: () => Navigator.pop(ctx, 'markdown'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.data_object_outlined),
+              title: const Text('导出 JSON'),
+              subtitle: const Text('保留时间、状态、问题和完整回答'),
+              onTap: () => Navigator.pop(ctx, 'json'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || format == null) return;
+    final text = format == 'json'
+        ? const JsonEncoder.withIndent('  ').convert(records)
+        : records
+              .map((row) {
+                final time = DateTime.fromMillisecondsSinceEpoch(
+                  row['time'] as int,
+                );
+                return '## ${time.toLocal().toString().substring(0, 16)} · ${phase(row)}\n\n'
+                    '**问题**\n\n${row['question']}\n\n'
+                    '**回答**\n\n${row['answer']}';
+              })
+              .join('\n\n---\n\n');
+    await bridge.invokeMethod('shareText', {
+      'text': '# AutoGLM XRR 问答记录\n\n$text',
+    });
+  }
 
   @override
   void initState() {
@@ -836,12 +882,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               },
               icon: const Icon(Icons.add_comment_outlined),
             )
-          else if (records.isNotEmpty)
+          else if (records.isNotEmpty) ...[
+            IconButton(
+              tooltip: '导出历史',
+              onPressed: exportHistory,
+              icon: const Icon(Icons.ios_share_outlined),
+            ),
             IconButton(
               tooltip: '清空历史',
               onPressed: clearAll,
               icon: const Icon(Icons.delete_outline),
             ),
+          ],
         ],
       ),
       body: SafeArea(
@@ -1155,6 +1207,21 @@ class _PreferencesState extends State<Preferences> {
       return;
     }
     await bridge.invokeMethod('shareText', {'text': text});
+  }
+
+  Future<void> exportSettings() async {
+    final safe = <String, dynamic>{
+      ...config,
+      'url': url.text.trim(),
+      'model': model.text.trim(),
+      'prompt': instruction.text.trim(),
+      'wakeWords': wakeWords.text.trim(),
+      'key': '<已隐藏>',
+      'hasKey': config['hasKey'] == true,
+    };
+    await bridge.invokeMethod('shareText', {
+      'text': const JsonEncoder.withIndent('  ').convert(safe),
+    });
   }
 
   Future<void> clearLogs() async {
@@ -1539,12 +1606,18 @@ class _PreferencesState extends State<Preferences> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: exportSettings,
+                    icon: const Icon(Icons.settings_backup_restore_outlined),
+                    label: const Text('导出设置（已隐藏密钥）'),
+                  ),
                   const SizedBox(height: 22),
                   FilledButton(onPressed: save, child: const Text('保存设置')),
                   const SizedBox(height: 14),
                   const Center(
                     child: Text(
-                      'AutoGLM XRR   ·   0.1.2',
+                      'AutoGLM XRR   ·   0.1.7',
                       style: TextStyle(color: muted, fontSize: 12),
                     ),
                   ),
