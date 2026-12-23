@@ -238,8 +238,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
       if (call.method == 'voiceResult' && mounted) {
         setState(() => voiceListening = false);
-        prompt.text = call.arguments?.toString() ?? '';
+        final text = call.arguments?.toString() ?? '';
+        prompt.text = text;
         prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
+        if (config['voiceAutoSend'] == true && text.trim().isNotEmpty) send();
       }
       if (call.method == 'voiceError' && mounted) {
         setState(() => voiceListening = false);
@@ -1583,6 +1585,11 @@ class _PreferencesState extends State<Preferences> {
                     'slowMode',
                     '慢工出细活模式',
                     '对支持的 DeepSeek Flash 模型请求更高推理档，响应可能更慢。',
+                  ),
+                  option(
+                    'voiceAutoSend',
+                    '语音识别后自动发送',
+                    '关闭时只把识别结果填入输入框，开启后识别完成会立即提交问题。',
                   ),
                   if (!widget.ios) ...[
                     option(
