@@ -4,7 +4,7 @@
 
 一个支持流式回答的移动问答助手。阅读文章时用快捷指令提问，想接着聊就打开分享面板，切换应用后还可以试用画中画。
 
-**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.8/AutoGLM-XRR-0.1.8-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
+**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.9/AutoGLM-XRR-0.1.9-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
 
 > [!IMPORTANT]
 > iPhone 需要 iOS 26.0 或更高版本。下载的是 **未签名 ARM64 真机包**，普通 iPhone 需要自行签名才能安装。要使用分享问答，请同时签名两个扩展并配置共享 App Group。[查看签名清单](#安装与签名)
@@ -30,13 +30,13 @@ XRR 不会自动操控手机，也不会自行读取其他应用的屏幕。只�
 
 ## 安装与签名
 
-1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.8-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
+1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.9-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
 2. 在签名前核对下载摘要。Windows 可用下方命令，输出应与 `SHA256SUMS` 中的摘要相同。签名会改变文件内容，请在签名前比较。
 3. 在自己的签名环境里为主程序和扩展配置证书与描述文件。确保工具支持嵌套扩展，并保留 `PlugIns` 目录。只在自己的设备或可信的签名环境使用证书，勿将私钥上传到本仓库。
 4. 安装完成后先打开一次主应用，再配置快捷指令、分享菜单和实时活动。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.8-unsigned.ipa
+Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.9-unsigned.ipa
 ```
 
 | 包内路径 | 默认 Bundle ID | 用途 |
@@ -144,7 +144,7 @@ Android 8.0 及以上可选「悬浮窗」或「应用内对话」。在首页�
 
 - 拖动标题栏移动窗口，点 **−** 收起为加号，再点 **＋** 展开。
 - 在底部输入框直接提问，使用「暂停阅读」「停止生成」「新对话」切换操作。
-- 设置中的「悬浮窗启动时只显示圆球」可让跨应用启动先保持隐蔽，需要时点圆球展开。通知栏同时提供「暂停/继续」和「停止生成」，不必回到应用就能打断回答。点 **×** 或通知中的「关闭悬浮窗」结束显示。无需 Shizuku，也无需安装辅助输入法。
+- 设置中的「悬浮窗启动时只显示圆球」可让跨应用启动先保持隐蔽，需要时点圆球展开。通知栏同时提供「暂停/继续」和「停止生成」，不必回到应用就能打断回答。点 **×** 或通知中的「关闭悬浮窗」结束显示。悬浮窗拖动后会记住位置，下次启动继续使用。无需 Shizuku，也无需安装辅助输入法。
 
 | **暂停阅读** | **恢复后看完整回答** | **收起为加号** |
 | :---: | :---: | :---: |
@@ -157,11 +157,11 @@ Android 8.0 及以上可选「悬浮窗」或「应用内对话」。在首页�
 
 ### 模型配置档
 
-在设置页的 **模型配置档** 卡片点「保存当前为配置档」，为当前 API 地址、模型和提示词起名。密钥不会写入配置档。点列表项目会把配置重新填入编辑框，右侧垃圾桶删除配置档。适合在本地模型、云端模型和不同提示词之间快速切换。
+在设置页的 **模型配置档** 卡片点「保存当前为配置档」，为当前 API 地址、模型和提示词起名。密钥不会写入配置档。点列表项目会把配置重新填入编辑框，复制按钮可以生成副本，右侧垃圾桶删除配置档。适合在本地模型、云端模型和不同提示词之间快速切换。
 
 ### 任务模板
 
-在设置页的 **任务模板** 卡片点「添加任务模板」，保存常用问题文字。回到首页，输入框右侧的书签按钮可以选择模板，发送前仍可修改。模板不会自动提交，也不会保存图片或密钥。
+在设置页的 **任务模板** 卡片点「添加任务模板」，保存常用问题文字。列表里的编辑按钮可以修改名称和内容。回到首页，输入框右侧的书签按钮可以选择模板，发送前仍可修改。模板不会自动提交，也不会保存图片或密钥。
 
 <a href="Pictures/profiles-templates.png"><img src="Pictures/profiles-templates.png" width="250" alt="模型配置档和任务模板设置"></a>
 

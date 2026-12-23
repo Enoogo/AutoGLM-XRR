@@ -192,6 +192,13 @@ object Assistant {
     }
     fun logs(): String = prefs.getString("logs", "") ?: ""
     fun clearLogs() { prefs.edit().remove("logs").apply() }
+    fun overlayPosition(): Pair<Int,Int>? {
+        if (!prefs.contains("overlayX") || !prefs.contains("overlayY")) return null
+        return prefs.getInt("overlayX", 12) to prefs.getInt("overlayY", 84)
+    }
+    fun saveOverlayPosition(x: Int, y: Int) {
+        prefs.edit().putInt("overlayX", x).putInt("overlayY", y).apply()
+    }
     fun testConnection(callback: (String) -> Unit) {
         if (config.optBoolean("demo", true)) { callback("当前为离线演示，没有发送网络请求。"); return }
         val params = config

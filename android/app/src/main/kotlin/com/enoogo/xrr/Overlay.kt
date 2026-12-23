@@ -84,6 +84,7 @@ class Overlay : Service() {
                 softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 x=px(12);y=px(84)
             }
+            Assistant.overlayPosition()?.let { (x,y) -> params.x=x; params.y=y }
             panel=LinearLayout(this)
             build()
             wm.addView(panel,params)
@@ -201,7 +202,7 @@ class Overlay : Service() {
                     if(abs(event.rawX-dx)+abs(event.rawY-dy)>px(5))moved=true
                     if(moved){
                         params.x=sx+(event.rawX-dx).toInt();params.y=sy+(event.rawY-dy).toInt()
-                        bound();wm.updateViewLayout(panel,params)
+                        bound();Assistant.saveOverlayPosition(params.x,params.y);wm.updateViewLayout(panel,params)
                     }
                 }
                 MotionEvent.ACTION_UP -> if(!moved)view.performClick()

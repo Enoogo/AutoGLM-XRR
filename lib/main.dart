@@ -1140,6 +1140,21 @@ class _PreferencesState extends State<Preferences> {
     }
   }
 
+  Future<void> duplicateProfile(Data profile) async {
+    final result = await bridge.invokeMethod('saveProfile', {
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'name': '${profile['name'] ?? '未命名配置档'}（副本）',
+      'url': profile['url']?.toString() ?? '',
+      'model': profile['model']?.toString() ?? '',
+      'prompt': profile['prompt']?.toString() ?? '',
+      'demo': profile['demo'] == true,
+    });
+    if (result is Map) {
+      profiles = ((result['profiles'] ?? []) as List).map(fields).toList();
+      setState(() {});
+    }
+  }
+
   Future<void> addTemplate() async {
     final name = await askName('添加任务模板');
     if (!mounted || name == null) return;
@@ -1174,6 +1189,51 @@ class _PreferencesState extends State<Preferences> {
     if (content == null || content.isEmpty) return;
     final result = await bridge.invokeMethod('saveTemplate', {
       'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'name': name,
+      'content': content,
+    });
+    if (result is Map) {
+      templates = ((result['templates'] ?? []) as List).map(fields).toList();
+      setState(() {});
+    }
+  }
+
+  Future<void> editTemplate(Data template) async {
+    final name = await askName(
+      '编辑任务模板',
+      initial: template['name']?.toString() ?? '',
+    );
+    if (!mounted || name == null) return;
+    final contentController = TextEditingController(
+      text: template['content']?.toString() ?? '',
+    );
+    final content = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(name),
+        content: TextField(
+          controller: contentController,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 7,
+          decoration: const InputDecoration(labelText: '任务内容'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, contentController.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    contentController.dispose();
+    if (content == null || content.isEmpty) return;
+    final result = await bridge.invokeMethod('saveTemplate', {
+      'id': template['id']?.toString(),
       'name': name,
       'content': content,
     });
@@ -1533,13 +1593,23 @@ class _PreferencesState extends State<Preferences> {
                         config['demo'] = profile['demo'] == true;
                         setState(() {});
                       },
-                      trailing: IconButton(
-                        tooltip: '删除配置档',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => deleteStored(
-                          'profile',
-                          profile['id']?.toString() ?? '',
-                        ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '复制配置档',
+                            icon: const Icon(Icons.copy_all_outlined),
+                            onPressed: () => duplicateProfile(profile),
+                          ),
+                          IconButton(
+                            tooltip: '删除配置档',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => deleteStored(
+                              'profile',
+                              profile['id']?.toString() ?? '',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   OutlinedButton.icon(
@@ -1562,13 +1632,23 @@ class _PreferencesState extends State<Preferences> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: IconButton(
-                        tooltip: '删除模板',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => deleteStored(
-                          'template',
-                          template['id']?.toString() ?? '',
-                        ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '编辑模板',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => editTemplate(template),
+                          ),
+                          IconButton(
+                            tooltip: '删除模板',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => deleteStored(
+                              'template',
+                              template['id']?.toString() ?? '',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   OutlinedButton.icon(
