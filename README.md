@@ -6,6 +6,12 @@
 
 **[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.19/AutoGLM-XRR-0.1.19-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
 
+## iOS 小白安装入口
+
+第一次安装请先看 **[iOS IPA 详细安装手册](IOS_INSTALL.md)**。手册按最简单的 Sideloadly 路线开始，也提供 AltStore、Xcode 自签名、信任开发者、免费账号期限、扩展签名和常见错误排查。配套安装图示保存在 [Pictures](Pictures)。
+
+**最短路线**　Windows 或 Mac 安装 [Sideloadly](https://sideloadly.io/) → USB 连接 iPhone → 拖入 IPA → 填 Apple Account → 开启 Developer Mode → 必要时到“设置 → 通用 → VPN 与设备管理”信任开发者。未签名 IPA 不能在“文件”App 中直接点开。
+
 > [!IMPORTANT]
 > iPhone 需要 iOS 26.0 或更高版本。下载的是 **未签名 ARM64 真机包**，普通 iPhone 需要自行签名才能安装。要使用分享问答，请同时签名两个扩展并配置共享 App Group。[查看签名清单](#安装与签名)
 

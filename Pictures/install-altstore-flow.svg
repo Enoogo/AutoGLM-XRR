@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660">
+  <rect width="1200" height="660" fill="#f6f8f7"/>
+  <text x="60" y="72" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#132e34">AltStore 备用路线</text>
+  <text x="60" y="110" font-family="Arial, sans-serif" font-size="20" fill="#53686c">适合想在手机上管理多个 IPA 的用户。首次仍需要 Windows 或 Mac。</text>
+  <g font-family="Arial, sans-serif">
+    <g transform="translate(70,170)"><rect width="240" height="260" rx="24" fill="#006c61"/><text x="25" y="55" font-size="30" font-weight="700" fill="white">1</text><text x="25" y="105" font-size="23" fill="white">电脑装 AltServer</text><text x="25" y="150" font-size="18" fill="#d8fff4">Windows 需 Apple 官网</text><text x="25" y="180" font-size="18" fill="#d8fff4">iTunes / iCloud</text></g>
+    <g transform="translate(350,170)"><rect width="240" height="260" rx="24" fill="#087f73"/><text x="25" y="55" font-size="30" font-weight="700" fill="white">2</text><text x="25" y="105" font-size="23" fill="white">USB 安装 AltStore</text><text x="25" y="150" font-size="18" fill="#d8fff4">登录 Apple Account</text><text x="25" y="180" font-size="18" fill="#d8fff4">iPhone 点信任电脑</text></g>
+    <g transform="translate(630,170)"><rect width="240" height="260" rx="24" fill="#0b9585"/><text x="25" y="55" font-size="30" font-weight="700" fill="white">3</text><text x="25" y="105" font-size="23" fill="white">手机打开 AltStore</text><text x="25" y="150" font-size="18" fill="#e3fffa">我的 App → ＋</text><text x="25" y="180" font-size="18" fill="#e3fffa">选择 XRR IPA</text></g>
+    <g transform="translate(910,170)"><rect width="240" height="260" rx="24" fill="#132e34"/><text x="25" y="55" font-size="30" font-weight="700" fill="white">4</text><text x="25" y="105" font-size="23" fill="white">定期刷新</text><text x="25" y="150" font-size="18" fill="#d5e9e6">免费账号约 7 天</text><text x="25" y="180" font-size="18" fill="#d5e9e6">电脑与手机同 Wi-Fi</text></g>
+  </g>
+  <text x="60" y="540" font-family="Arial, sans-serif" font-size="20" fill="#53686c">AltStore 和 Sideloadly 都不能绕过 Apple 的签名期限，免费账号需要定期刷新。</text>
+</svg>
