@@ -183,7 +183,7 @@ object Assistant {
         .put("mode","overlay").put("modes", JSONArray().put("overlay").put("app"))
         .put("demo",true).put("history",true).put("slowMode",false).put("concealOverlay",false)
         .put("maxTokens", JSONObject.NULL).put("temperature", JSONObject.NULL).put("topP", JSONObject.NULL)
-        .put("continuousListening",false).put("wakeWords","你好小智").put("historyLimit",40).put("contextTurns",4).put("timeoutSeconds",90).put("voiceAutoSend",false)
+        .put("continuousListening",false).put("wakeWords","你好小智").put("historyLimit",40).put("contextTurns",4).put("timeoutSeconds",90).put("appFont",17).put("voiceAutoSend",false)
     private fun nativeValue(value: Any?): Any? = when (value) {
         is JSONArray -> (0 until value.length()).map { nativeValue(value.opt(it)) }
         is JSONObject -> value.keys().asSequence().associateWith { nativeValue(value.opt(it)) }
@@ -309,7 +309,7 @@ object Assistant {
     fun configure(data: Map<*, *>) {
         val old = config
         val next=JSONObject()
-        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP","historyLimit","contextTurns","timeoutSeconds","voiceAutoSend")) next.put(k,data[k])
+        for(k in listOf("mode","url","prompt","model","demo","history","slowMode","concealOverlay","continuousListening","wakeWords","maxTokens","temperature","topP","historyLimit","contextTurns","timeoutSeconds","appFont","voiceAutoSend")) next.put(k,data[k])
         val requested = (data["modes"] as? List<*>)?.map { it.toString() }?.distinct()
             ?.filter { it in listOf("app", "overlay") }.orEmpty()
         val modes = if (requested.isEmpty()) listOf(data["mode"]?.toString() ?: "app") else requested
@@ -346,7 +346,7 @@ object Assistant {
             .put("prompt","请用用户所用的语言回答。先给结论，再解释要点。").put("mode","overlay")
             .put("modes",JSONArray().put("overlay").put("app")).put("demo",true).put("history",true)
             .put("slowMode",false).put("concealOverlay",false).put("continuousListening",false)
-            .put("wakeWords","你好小智").put("historyLimit",40).put("contextTurns",4).put("timeoutSeconds",90)
+            .put("wakeWords","你好小智").put("historyLimit",40).put("contextTurns",4).put("timeoutSeconds",90).put("appFont",17)
             .put("voiceAutoSend",false).put("maxTokens",JSONObject.NULL)
             .put("temperature",JSONObject.NULL).put("topP",JSONObject.NULL)
         notifyViews()

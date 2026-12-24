@@ -679,7 +679,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (response.isNotEmpty)
           SelectableText(
             response,
-            style: const TextStyle(fontSize: 17, height: 1.7),
+            style: TextStyle(
+              fontSize: (config['appFont'] as num? ?? 17).toDouble(),
+              height: 1.7,
+            ),
           )
         else if (busy)
           const LinearProgressIndicator(),
@@ -829,7 +832,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         const SizedBox(height: 20),
                         SelectableText(
                           row['answer'],
-                          style: const TextStyle(fontSize: 17, height: 1.6),
+                          style: TextStyle(
+                            fontSize: (config['appFont'] as num? ?? 17)
+                                .toDouble(),
+                            height: 1.6,
+                          ),
                         ),
                         const SizedBox(height: 24),
                         FilledButton.tonal(
@@ -1033,6 +1040,9 @@ class _PreferencesState extends State<Preferences> {
   late final timeoutSeconds = TextEditingController(
     text: (config['timeoutSeconds'] ?? 90).toString(),
   );
+  late final appFont = TextEditingController(
+    text: (config['appFont'] ?? 17).toString(),
+  );
   late final wakeWords = TextEditingController(
     text: config['wakeWords'] ?? '你好小智',
   );
@@ -1078,6 +1088,7 @@ class _PreferencesState extends State<Preferences> {
     historyLimit.dispose();
     contextTurns.dispose();
     timeoutSeconds.dispose();
+    appFont.dispose();
     wakeWords.dispose();
     keyField.dispose();
     super.dispose();
@@ -1091,6 +1102,7 @@ class _PreferencesState extends State<Preferences> {
     final parsedHistoryLimit = int.tryParse(historyLimit.text.trim());
     final parsedContextTurns = int.tryParse(contextTurns.text.trim());
     final parsedTimeout = int.tryParse(timeoutSeconds.text.trim());
+    final parsedAppFont = int.tryParse(appFont.text.trim());
     if (maxTokens.text.trim().isNotEmpty &&
         (parsedMaxTokens == null ||
             parsedMaxTokens < 1 ||
@@ -1131,6 +1143,11 @@ class _PreferencesState extends State<Preferences> {
     if (parsedTimeout == null || parsedTimeout < 10 || parsedTimeout > 600) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('网络超时应为 10 到 600 秒')));
+      return;
+    }
+    if (parsedAppFont == null || parsedAppFont < 12 || parsedAppFont > 30) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('应用内字号应为 12 到 30')));
       return;
     }
     final erases = widget.data['history'] == true && config['history'] == false;
@@ -1174,6 +1191,7 @@ class _PreferencesState extends State<Preferences> {
       'historyLimit': parsedHistoryLimit,
       'contextTurns': parsedContextTurns,
       'timeoutSeconds': parsedTimeout,
+      'appFont': parsedAppFont,
       'wakeWords': wakeWords.text.trim(),
       'key': keyField.text.trim(),
       'clearKey': clearKey,
@@ -1373,6 +1391,7 @@ class _PreferencesState extends State<Preferences> {
       'historyLimit': historyLimit.text.trim(),
       'contextTurns': contextTurns.text.trim(),
       'timeoutSeconds': timeoutSeconds.text.trim(),
+      'appFont': appFont.text.trim(),
       'wakeWords': wakeWords.text.trim(),
       'key': '<已隐藏>',
       'hasKey': config['hasKey'] == true,
@@ -1430,6 +1449,7 @@ class _PreferencesState extends State<Preferences> {
           imported['contextTurns']?.toString() ?? contextTurns.text;
       timeoutSeconds.text =
           imported['timeoutSeconds']?.toString() ?? timeoutSeconds.text;
+      appFont.text = imported['appFont']?.toString() ?? appFont.text;
       wakeWords.text = imported['wakeWords']?.toString() ?? wakeWords.text;
       imported.remove('key');
       imported.remove('hasKey');
@@ -1621,6 +1641,15 @@ class _PreferencesState extends State<Preferences> {
                           setState(() => config['font'] = value.round()),
                     ),
                   ],
+                  section('应用内显示'),
+                  TextFormField(
+                    controller: appFont,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '应用内回答字号',
+                      helperText: '范围 12 到 30，影响首页回答和历史详情，不改变画中画字号。',
+                    ),
+                  ),
                   if (isModeEnabled('island')) ...[
                     option('preview', '显示回答片段', '开启后锁屏和灵动岛将显示回答末尾的部分内容。'),
                     if (!widget.activities)

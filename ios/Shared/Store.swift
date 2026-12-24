@@ -22,11 +22,12 @@ struct Settings: Codable {
     var voiceAutoSend = false
     var contextTurns = 4
     var timeoutSeconds = 90
+    var appFont = 17
 
     var fields: [String: Any] {
         var value: [String: Any] = ["url": baseURL, "model": model, "prompt": prompt, "mode": mode, "modes": modes,
          "demo": demo, "history": saveHistory, "share": shareEnabled,
-         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "historyLimit": historyLimit, "voiceAutoSend": voiceAutoSend, "contextTurns": contextTurns, "timeoutSeconds": timeoutSeconds, "hasKey": !Vault.key.isEmpty]
+         "font": font, "preview": showPreview, "slowMode": slowMode, "continuousListening": continuousListening, "wakeWords": wakeWords, "historyLimit": historyLimit, "voiceAutoSend": voiceAutoSend, "contextTurns": contextTurns, "timeoutSeconds": timeoutSeconds, "appFont": appFont, "hasKey": !Vault.key.isEmpty]
         if let maxTokens { value["maxTokens"] = maxTokens }
         if let temperature { value["temperature"] = temperature }
         if let topP { value["topP"] = topP }
@@ -66,6 +67,7 @@ struct Settings: Codable {
         voiceAutoSend = data["voiceAutoSend"] as? Bool ?? false
         contextTurns = min(8, max(0, Self.integer(data["contextTurns"]) ?? 4))
         timeoutSeconds = min(600, max(10, Self.integer(data["timeoutSeconds"]) ?? 90))
+        appFont = min(30, max(12, Self.integer(data["appFont"]) ?? 17))
     }
 
     private static func integer(_ value: Any?) -> Int? {
@@ -83,7 +85,7 @@ struct Settings: Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP, historyLimit, voiceAutoSend, contextTurns, timeoutSeconds
+        case baseURL, model, prompt, mode, modes, demo, saveHistory, shareEnabled, font, showPreview, slowMode, continuousListening, wakeWords, maxTokens, temperature, topP, historyLimit, voiceAutoSend, contextTurns, timeoutSeconds, appFont
     }
 
     init(from decoder: Decoder) throws {
@@ -108,6 +110,7 @@ struct Settings: Codable {
         voiceAutoSend = try values.decodeIfPresent(Bool.self, forKey: .voiceAutoSend) ?? false
         contextTurns = min(8, max(0, try values.decodeIfPresent(Int.self, forKey: .contextTurns) ?? 4))
         timeoutSeconds = min(600, max(10, try values.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? 90))
+        appFont = min(30, max(12, try values.decodeIfPresent(Int.self, forKey: .appFont) ?? 17))
     }
 
     func isEnabled(_ key: String) -> Bool { modes.contains(key) }

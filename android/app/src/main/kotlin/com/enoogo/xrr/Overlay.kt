@@ -161,7 +161,7 @@ class Overlay : Service() {
             head.part(button("×"){stopSelf()},px(46),-1)
             panel.part(head,-1,px(48))
             scroll=ScrollView(this)
-            text=label("",16f).apply { setPadding(px(16),px(4),px(16),px(8));setTextIsSelectable(true) }
+text=label("",Assistant.config.optInt("appFont",17).toFloat()).apply { setPadding(px(16),px(4),px(16),px(8));setTextIsSelectable(true) }
             scroll.addView(text);panel.part(scroll,-1,0,1f)
             val actions=LinearLayout(this)
             pause=button("暂停阅读"){Assistant.pause()}

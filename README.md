@@ -4,7 +4,7 @@
 
 一个支持流式回答的移动问答助手。阅读文章时用快捷指令提问，想接着聊就打开分享面板，切换应用后还可以试用画中画。
 
-**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.18/AutoGLM-XRR-0.1.18-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
+**[下载未签名 IPA](https://github.com/Enoogo/AutoGLM-XRR/releases/download/v0.1.19/AutoGLM-XRR-0.1.19-unsigned.ipa)**　·　[版本与校验文件](https://github.com/Enoogo/AutoGLM-XRR/releases)　·　[构建记录](https://github.com/Enoogo/AutoGLM-XRR/actions)　·　[反馈问题](https://github.com/Enoogo/AutoGLM-XRR/issues)
 
 > [!IMPORTANT]
 > iPhone 需要 iOS 26.0 或更高版本。下载的是 **未签名 ARM64 真机包**，普通 iPhone 需要自行签名才能安装。要使用分享问答，请同时签名两个扩展并配置共享 App Group。[查看签名清单](#安装与签名)
@@ -30,13 +30,13 @@ XRR 不会自动操控手机，也不会自行读取其他应用的屏幕。只�
 
 ## 安装与签名
 
-1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.18-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
+1. 到 [Releases](https://github.com/Enoogo/AutoGLM-XRR/releases) 下载 `AutoGLM-XRR-0.1.19-unsigned.ipa` 和 `SHA256SUMS`。GitHub 自动附带的源码压缩包用于开发。
 2. 在签名前核对下载摘要。Windows 可用下方命令，输出应与 `SHA256SUMS` 中的摘要相同。签名会改变文件内容，请在签名前比较。
 3. 在自己的签名环境里为主程序和扩展配置证书与描述文件。确保工具支持嵌套扩展，并保留 `PlugIns` 目录。只在自己的设备或可信的签名环境使用证书，勿将私钥上传到本仓库。
 4. 安装完成后先打开一次主应用，再配置快捷指令、分享菜单和实时活动。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.18-unsigned.ipa
+Get-FileHash -Algorithm SHA256 .\AutoGLM-XRR-0.1.19-unsigned.ipa
 ```
 
 | 包内路径 | 默认 Bundle ID | 用途 |
@@ -178,7 +178,7 @@ Android 8.0 及以上可选「悬浮窗」或「应用内对话」。在首页�
 
 设置中的 **测试连接** 会发送一条最小文字请求并显示 HTTP 结果。它不会发送历史问题、图片或录音。离线演示模式只提示未联网。
 
-历史详情支持复制、系统分享和填回输入框。历史页右上角可以把全部记录导出为 Markdown 或 JSON，便于归档和迁移。设置页可以调整本机最多保留的问答数量、追问上下文轮数和网络超时时间，导出一份隐藏密钥的配置快照，也可以把 JSON 粘贴回来恢复表单，检查无误后再保存。隐私区域还提供二次确认的“清除本机全部数据”，会移除密钥、历史、配置档、模板和日志，并关闭正在显示的悬浮层、画中画和持续监听。调试日志支持单独导出和清空，分享前请检查问题文字、模型地址和错误信息。
+历史详情支持复制、系统分享和填回输入框。历史页右上角可以把全部记录导出为 Markdown 或 JSON，便于归档和迁移。设置页可以调整本机最多保留的问答数量、追问上下文轮数、网络超时时间和应用内回答字号，导出一份隐藏密钥的配置快照，也可以把 JSON 粘贴回来恢复表单，检查无误后再保存。隐私区域还提供二次确认的“清除本机全部数据”，会移除密钥、历史、配置档、模板和日志，并关闭正在显示的悬浮层、画中画和持续监听。调试日志支持单独导出和清空，分享前请检查问题文字、模型地址和错误信息。
 
 ## 历史记录
 
